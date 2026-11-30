@@ -5282,6 +5282,14 @@
             },
             "readOnly": true
           },
+          "customerGroupIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "readOnly": true
+          },
           "customFields": {
             "type": "object"
           },
@@ -5320,6 +5328,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Tag"
+            }
+          },
+          "customerGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerGroup"
             }
           }
         },
@@ -8444,6 +8458,17 @@
             "items": {
               "type": "object",
               "properties": {
+                "identifier": {
+                  "description": "Unique identity of the transaction within the cart, the same for the same transaction in the next calculation. `null` only for transactions an extension builds without one, it is always set from 6.8.0.0 on.",
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "paymentMethodId": {
                   "type": "string"
                 },
@@ -8453,7 +8478,10 @@
                 "payload": {
                   "$ref": "#/components/schemas/OrderTransaction/properties/payload"
                 }
-              }
+              },
+              "required": [
+                "identifier"
+              ]
             }
           },
           "modified": {
@@ -8506,6 +8534,17 @@
         "type": "object",
         "description": "A list of all cart errors, such as insufficient stocks, invalid addresses or vouchers.",
         "properties": {
+          "identifier": {
+            "description": "Unique identity of the delivery within the cart, the same for the same delivery in the next calculation. `null` only for deliveries an extension builds without one and for their shipping discount deliveries, it is always set from 6.8.0.0 on.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "deliveryDate": {
             "type": "object",
             "properties": {
@@ -8552,7 +8591,10 @@
           "payload": {
             "$ref": "#/components/schemas/OrderDelivery/properties/payload"
           }
-        }
+        },
+        "required": [
+          "identifier"
+        ]
       },
       "CartDeliveryInformation": {
         "type": "object",
@@ -12104,6 +12146,7 @@
         "required": [
           "id",
           "orderId",
+          "identifier",
           "shippingOrderAddressId",
           "shippingMethodId",
           "stateId",
@@ -12127,6 +12170,17 @@
           "orderVersionId": {
             "type": "string",
             "pattern": "^[0-9a-f]{32}$"
+          },
+          "identifier": {
+            "description": "Unique identity of the delivery in the cart the order was placed from. `null` for order deliveries that did not come from a cart delivery, such as those of older orders that were not recalculated since, or those written through the Admin API without one.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shippingOrderAddressId": {
             "description": "Unique identity of order's shipping address.",
@@ -12509,6 +12563,7 @@
         "required": [
           "id",
           "orderId",
+          "identifier",
           "paymentMethodId",
           "amount",
           "stateId"
@@ -12530,6 +12585,17 @@
           "orderVersionId": {
             "type": "string",
             "pattern": "^[0-9a-f]{32}$"
+          },
+          "identifier": {
+            "description": "Unique identity of the transaction in the cart the order was placed from. `null` for order transactions that did not come from a cart transaction, such as the one a payment method change adds after checkout, those of older orders that were not recalculated while awaiting payment, or those written through the Admin API without one.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "paymentMethodId": {
             "description": "Unique identity of payment method.",
