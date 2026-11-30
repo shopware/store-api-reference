@@ -1497,6 +1497,17 @@
             "items": {
               "type": "object",
               "properties": {
+                "identifier": {
+                  "description": "Unique identity of the transaction within the cart, the same for the same transaction in the next calculation. `null` only for transactions an extension builds without one, it is always set from 6.8.0.0 on.",
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "paymentMethodId": {
                   "type": "string"
                 },
@@ -1506,7 +1517,10 @@
                 "payload": {
                   "$ref": "#/components/schemas/OrderTransaction/properties/payload"
                 }
-              }
+              },
+              "required": [
+                "identifier"
+              ]
             },
             "properties": {
               "paymentMethodId": {
@@ -1568,6 +1582,17 @@
         "type": "object",
         "description": "A list of all cart errors, such as insufficient stocks, invalid addresses or vouchers.",
         "properties": {
+          "identifier": {
+            "description": "Unique identity of the delivery within the cart, the same for the same delivery in the next calculation. `null` only for deliveries an extension builds without one and for their shipping discount deliveries, it is always set from 6.8.0.0 on.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "deliveryDate": {
             "type": "object",
             "properties": {
@@ -1614,7 +1639,10 @@
           "payload": {
             "$ref": "#/components/schemas/OrderDelivery/properties/payload"
           }
-        }
+        },
+        "required": [
+          "identifier"
+        ]
       },
       "CartDeliveryInformation": {
         "type": "object",
@@ -6509,6 +6537,7 @@
         "required": [
           "id",
           "orderId",
+          "identifier",
           "shippingOrderAddressId",
           "shippingMethodId",
           "stateId",
@@ -6535,6 +6564,17 @@
             "type": "string",
             "pattern": "^[0-9a-f]{32}$",
             "description": "Unique identity of order's version."
+          },
+          "identifier": {
+            "description": "Unique identity of the delivery in the cart the order was placed from. `null` for order deliveries that did not come from a cart delivery, such as those of older orders that were not recalculated since, or those written through the Admin API without one.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shippingOrderAddressId": {
             "description": "Unique identity of order's shipping address.",
@@ -7206,6 +7246,7 @@
         "required": [
           "id",
           "orderId",
+          "identifier",
           "paymentMethodId",
           "amount",
           "stateId"
@@ -7230,6 +7271,17 @@
             "type": "string",
             "pattern": "^[0-9a-f]{32}$",
             "description": "Unique identity of an order's version."
+          },
+          "identifier": {
+            "description": "Unique identity of the transaction in the cart the order was placed from. `null` for order transactions that did not come from a cart transaction, such as the one a payment method change adds after checkout, those of older orders that were not recalculated while awaiting payment, or those written through the Admin API without one.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "paymentMethodId": {
             "description": "Unique identity of payment method.",
@@ -19331,7 +19383,7 @@
           "Product"
         ],
         "summary": "Render the EU legal guarantee notice",
-        "description": "This route renders the EU-harmonised legal guarantee notice SVG and the matching europa.eu \"Your Europe\" guarantees page link in the customer-facing language of the sales channel context.",
+        "description": "This route renders the EU-harmonised legal guarantee notice SVG, its text alternative as HTML and the matching europa.eu \"Your Europe\" guarantees page link in the customer-facing language of the sales channel context.",
         "operationId": "renderLegalGuaranteeNotice",
         "parameters": [
           {
@@ -19343,7 +19395,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Rendered legal guarantee notice SVG and link.",
+            "description": "Rendered legal guarantee notice SVG, text alternative and link.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19360,11 +19412,19 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "text": {
+                      "description": "Text alternative of the notice as HTML, in the language of the SVG.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "svg",
-                    "link"
+                    "link",
+                    "text"
                   ]
                 }
               }
@@ -24883,6 +24943,7 @@
                         "hideCloseoutProductsWhenOutOfStock",
                         "showVariantOptionInSearchSuggestionResult",
                         "findBestVariant",
+                        "ignoreMainVariantOnPriceSorting",
                         "autoplayVideoInListing",
                         "beforeListPriceSnippetKey",
                         "afterListPriceSnippetKey"
@@ -24927,6 +24988,10 @@
                         "findBestVariant": {
                           "type": "boolean",
                           "description": "Whether the best matching variant is previewed in search results"
+                        },
+                        "ignoreMainVariantOnPriceSorting": {
+                          "type": "boolean",
+                          "description": "Whether price sorted listings display the variant which determines the position instead of the configured main variant or main product"
                         },
                         "autoplayVideoInListing": {
                           "type": "boolean",
