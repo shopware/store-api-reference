@@ -234,6 +234,11 @@
             "type": "string",
             "description": "Required by the preview and download routes of the document."
           },
+          "customerVisible": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Always true here: an order document that was not sent, or is not shown in the customer account, is left out of every Store API response."
+          },
           "value": {
             "type": [
               "number",
@@ -1445,12 +1450,17 @@
             "pattern": "^[0-9a-f]{32}$"
           },
           "firstName": {
-            "description": "First name of the customer.",
+            "description": "First name of the customer. Empty for a commercial account without a contact person, use `displayName` for rendering.",
             "type": "string"
           },
           "lastName": {
-            "description": "Last name of the customer.",
+            "description": "Last name of the customer. Empty for a commercial account without a contact person, use `displayName` for rendering.",
             "type": "string"
+          },
+          "displayName": {
+            "description": "The name to render for this customer: the contact person, or the company when a commercial account has none.",
+            "type": "string",
+            "readOnly": true
           },
           "email": {
             "description": "Email ID of the customer.",
@@ -1632,6 +1642,7 @@
           "customerNumber",
           "firstName",
           "lastName",
+          "displayName",
           "email"
         ],
         "oneOf": [
@@ -2138,6 +2149,7 @@
                 "type": "object"
               },
               "returns": {
+                "description": "Returns of the order.",
                 "properties": {
                   "links": {
                     "type": "object",
@@ -2293,6 +2305,9 @@
                   }
                 },
                 "type": "object"
+              },
+              "swagOrderReturnability": {
+                "$ref": "#/components/schemas/SwagOrderReturnability"
               }
             },
             "type": "object"
@@ -2594,6 +2609,7 @@
           "extensions": {
             "properties": {
               "returns": {
+                "description": "Return line items that return this order line item.",
                 "properties": {
                   "links": {
                     "type": "object",
@@ -2625,10 +2641,12 @@
                 "type": "object"
               },
               "stateId": {
+                "description": "Identifier of the return state of the order line item.",
                 "type": "string",
                 "pattern": "^[0-9a-f]{32}$"
               },
               "state": {
+                "description": "Return state of the order line item.",
                 "properties": {
                   "links": {
                     "type": "object",
@@ -3806,6 +3824,9 @@
         "properties": {
           "extensions": {
             "properties": {
+              "unreadCounts": {
+                "type": "object"
+              },
               "organizationId": {
                 "type": "string",
                 "pattern": "^[0-9a-f]{32}$"
@@ -5761,6 +5782,7 @@
         "required": [
           "id",
           "quoteId",
+          "identifier",
           "shippingMethodId",
           "shippingDateEarliest",
           "shippingDateLatest"
@@ -5781,6 +5803,17 @@
           "quoteVersionId": {
             "type": "string",
             "pattern": "^[0-9a-f]{32}$"
+          },
+          "identifier": {
+            "description": "Unique identity of the delivery in the cart the quote was created from. `null` for quote deliveries that did not come from a cart delivery, such as those of older quotes, or those written through the Admin API without one.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shippingMethodId": {
             "type": "string",
@@ -6498,6 +6531,7 @@
         "required": [
           "id",
           "quoteId",
+          "identifier",
           "paymentMethodId",
           "amount"
         ],
@@ -6517,6 +6551,17 @@
           "quoteVersionId": {
             "type": "string",
             "pattern": "^[0-9a-f]{32}$"
+          },
+          "identifier": {
+            "description": "Unique identity of the transaction in the cart the quote was created from. `null` for quote transactions that did not come from a cart transaction, such as those of older quotes, or those written through the Admin API without one.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "paymentMethodId": {
             "type": "string",
@@ -6603,6 +6648,30 @@
           },
           "paymentMethod": {
             "$ref": "#/components/schemas/PaymentMethod"
+          }
+        },
+        "type": "object"
+      },
+      "QuoteUnreadCounts": {
+        "description": "Ids of the quote and quote line item history entries that the shop created and the customer has not seen yet. Despite the name, contains ids, not counts; empty lists mean nothing is unread",
+        "required": [
+          "unreadHistoryIds",
+          "unreadLineItemHistoryIds"
+        ],
+        "properties": {
+          "unreadHistoryIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          "unreadLineItemHistoryIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
           }
         },
         "type": "object"
@@ -7503,6 +7572,9 @@
             "format": "date-time",
             "readOnly": true
           },
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          },
           "state": {
             "$ref": "#/components/schemas/StateMachineState"
           },
@@ -7522,6 +7594,7 @@
           "orderLineItemId",
           "reasonId",
           "quantity",
+          "price",
           "stateId"
         ],
         "properties": {
@@ -7557,6 +7630,63 @@
             "type": "integer",
             "format": "int64"
           },
+          "price": {
+            "required": [
+              "unitPrice",
+              "totalPrice",
+              "quantity"
+            ],
+            "properties": {
+              "unitPrice": {
+                "type": "number",
+                "format": "float"
+              },
+              "totalPrice": {
+                "type": "number",
+                "format": "float"
+              },
+              "quantity": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "calculatedTaxes": {
+                "type": "object"
+              },
+              "taxRules": {
+                "type": "object"
+              },
+              "referencePrice": {
+                "type": "object"
+              },
+              "listPrice": {
+                "properties": {
+                  "price": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "discount": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "percentage": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "type": "object"
+              },
+              "regulationPrice": {
+                "properties": {
+                  "price": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
           "refundAmount": {
             "type": "number",
             "format": "float"
@@ -7587,6 +7717,9 @@
           },
           "state": {
             "$ref": "#/components/schemas/StateMachineState"
+          },
+          "lineItem": {
+            "$ref": "#/components/schemas/OrderLineItem"
           }
         },
         "type": "object"
@@ -7603,6 +7736,17 @@
           },
           "reasonKey": {
             "type": "string"
+          },
+          "salesChannelId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "active": {
+            "type": "boolean"
           },
           "content": {
             "type": "string"
@@ -7622,6 +7766,82 @@
           }
         },
         "type": "object"
+      },
+      "SwagOrderReturnability": {
+        "description": "Whether the customer can request a return for the order. Only present when the order was loaded with `checkReturnability`, a customer is logged in and self-service returns are enabled for the sales channel.",
+        "type": "object",
+        "required": [
+          "returnable",
+          "lineItemReturnability",
+          "apiAlias"
+        ],
+        "properties": {
+          "returnable": {
+            "description": "Whether the eligibility rule of the order's sales channel matches the order.",
+            "type": "boolean"
+          },
+          "lineItemReturnability": {
+            "description": "Returnability of the order's line items, keyed by order line item ID.",
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SwagLineItemReturnability"
+            }
+          },
+          "apiAlias": {
+            "type": "string",
+            "enum": [
+              "swag_order_returnability"
+            ]
+          }
+        }
+      },
+      "SwagLineItemReturnability": {
+        "description": "Whether an order line item can be returned, and if not, why.",
+        "type": "object",
+        "required": [
+          "returnable",
+          "remainingQuantity",
+          "apiAlias"
+        ],
+        "properties": {
+          "returnable": {
+            "type": "boolean"
+          },
+          "remainingQuantity": {
+            "description": "Quantity that can still be returned. Always 0 when the line item is not returnable.",
+            "type": "integer"
+          },
+          "cause": {
+            "description": "Why the line item is not returnable. Null when it is returnable.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "notEligible",
+              "notShipped",
+              "excluded",
+              "alreadyRequested",
+              "alreadyReturned",
+              "cancelled",
+              "declined",
+              null
+            ]
+          },
+          "causeMessage": {
+            "description": "The merchant's own wording for the cause, if one is configured.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "apiAlias": {
+            "type": "string",
+            "enum": [
+              "swag_line_item_returnability"
+            ]
+          }
+        }
       },
       "SubscriptionAddress": {
         "required": [
@@ -10962,10 +11182,85 @@
       },
       "CustomerAddressBody": {
         "description": "Added since version: 6.0.0.0",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CustomerAddressUpdateBody"
+          },
+          {
+            "description": "A new address needs a contact person or a company.",
+            "anyOf": [
+              {
+                "required": [
+                  "firstName",
+                  "lastName"
+                ]
+              },
+              {
+                "required": [
+                  "company"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "CustomerAddressRead": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "readOnly": true
+          },
+          "customerId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "readOnly": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "countryState": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CountryState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "salutation": {
+            "$ref": "#/components/schemas/Salutation"
+          }
+        },
+        "required": [
+          "customerId",
+          "createdAt",
+          "updatedAt",
+          "country",
+          "salutation"
+        ]
+      },
+      "CustomerAddressUpdateBody": {
+        "description": "Added since version: 6.7.18.0",
         "required": [
           "countryId",
-          "firstName",
-          "lastName",
           "zipcode",
           "city",
           "street"
@@ -10984,9 +11279,11 @@
             "pattern": "^[0-9a-f]{32}$"
           },
           "firstName": {
+            "description": "Required, unless the address belongs to a commercial account in a shop that turned `nameFieldsRequiredForCompanyAccounts` off. A new address needs the company instead then, and an update that omits the name keeps the stored value.",
             "type": "string"
           },
           "lastName": {
+            "description": "Required, unless the address belongs to a commercial account in a shop that turned `nameFieldsRequiredForCompanyAccounts` off. A new address needs the company instead then, and an update that omits the name keeps the stored value.",
             "type": "string"
           },
           "zipcode": {
@@ -11006,7 +11303,7 @@
             ]
           },
           "company": {
-            "description": "Company of the address. Required when `accountType` is `business`.",
+            "description": "Company of the address. Required when `accountType` is `business`, and when a new address omits the contact person. An update that omits the company keeps the stored value only when the names are optional, see `firstName`. Otherwise it is stored as `null`.",
             "type": "string"
           },
           "street": {
@@ -11077,59 +11374,6 @@
           }
         ],
         "type": "object"
-      },
-      "CustomerAddressRead": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{32}$",
-            "readOnly": true
-          },
-          "customerId": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{32}$",
-            "readOnly": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "country": {
-            "$ref": "#/components/schemas/Country"
-          },
-          "countryState": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CountryState"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "salutation": {
-            "$ref": "#/components/schemas/Salutation"
-          }
-        },
-        "required": [
-          "customerId",
-          "createdAt",
-          "updatedAt",
-          "country",
-          "salutation"
-        ]
       },
       "CustomerGroup": {
         "description": "Added since version: 6.0.0.0",
@@ -12076,7 +12320,8 @@
           "id",
           "email",
           "firstName",
-          "lastName"
+          "lastName",
+          "displayName"
         ],
         "properties": {
           "id": {
@@ -12097,16 +12342,21 @@
             "pattern": "^[0-9a-f]{32}$"
           },
           "firstName": {
-            "description": "First name of the customer.",
+            "description": "First name of the customer. Empty for a commercial account without a contact person, use `displayName` for rendering.",
             "type": "string"
           },
           "lastName": {
-            "description": "Last name of the customer.",
+            "description": "Last name of the customer. Empty for a commercial account without a contact person, use `displayName` for rendering.",
             "type": "string"
           },
           "company": {
             "description": "Name of the company.",
             "type": "string"
+          },
+          "displayName": {
+            "description": "The name to render for this order customer: the contact person, or the company when there is none.",
+            "type": "string",
+            "readOnly": true
           },
           "title": {
             "description": "Title name given to the customer like Dr, prof. etc.",
@@ -21453,6 +21703,10 @@
                             },
                             "canViewAllSubscriptions": {
                               "type": "boolean"
+                            },
+                            "canManageReturns": {
+                              "description": "Whether return management is licensed and the current account can access returns. B2B employees require the return.manage permission.",
+                              "type": "boolean"
                             }
                           },
                           "additionalProperties": {
@@ -24060,7 +24314,27 @@
                         "elements": {
                           "type": "array",
                           "items": {
-                            "$ref": "#/components/schemas/Quote"
+                            "allOf": [
+                              {
+                                "$ref": "#/components/schemas/Quote"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "extensions": {
+                                    "type": "object",
+                                    "required": [
+                                      "unreadCounts"
+                                    ],
+                                    "properties": {
+                                      "unreadCounts": {
+                                        "$ref": "#/components/schemas/QuoteUnreadCounts"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
                           }
                         }
                       },
@@ -24076,6 +24350,9 @@
           },
           "400": {
             "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
           }
         },
         "security": [
@@ -25488,6 +25765,89 @@
         ]
       }
     },
+    "/quote/{id}/confirm": {
+      "post": {
+        "tags": [
+          "B2B Quote Management"
+        ],
+        "summary": "Load the confirm cart of a quote",
+        "description": "Restores the quote cart for checkout, validates the customer addresses and returns the cart with its errors and the selectable payment and shipping methods, without placing an order. The quote must be in the state `replied`. An expired quote is only rejected by the order route.",
+        "operationId": "confirmQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identifier of the quote",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The quote cart with its errors and the selectable payment and shipping methods",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "cart",
+                    "paymentMethods",
+                    "shippingMethods",
+                    "apiAlias"
+                  ],
+                  "properties": {
+                    "apiAlias": {
+                      "type": "string",
+                      "enum": [
+                        "quote_confirm"
+                      ]
+                    },
+                    "cart": {
+                      "$ref": "#/components/schemas/Cart"
+                    },
+                    "paymentMethods": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PaymentMethod"
+                      }
+                    },
+                    "shippingMethods": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ShippingMethod"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
     "/quote/{id}/order": {
       "post": {
         "tags": [
@@ -25540,6 +25900,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
           },
           "403": {
             "$ref": "#/components/responses/403"
@@ -26929,13 +27292,44 @@
         ]
       }
     },
+    "/order": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  [],
+                  {
+                    "properties": {
+                      "checkReturnability": {
+                        "description": "Adds the `swagOrderReturnability` extension to every order: whether the customer can request a return and which line items can be returned. Only evaluated when a customer is logged in and self-service returns are enabled for the sales channel, so a missing extension means the customer cannot request returns.",
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ]
+      }
+    },
     "/order/{orderId}/return": {
       "post": {
         "tags": [
           "Order Return Management"
         ],
         "summary": "Create an order return",
-        "description": "Create a return for an order of the logged-in customer.",
+        "description": "Create a return for an order of the logged-in customer. Requires self-service returns to be enabled for the sales channel of the order, otherwise responds with 403 (ORDER_RETURN__SELF_SERVICE_RETURNS_DISABLED). The order has to match the return eligibility rule of the sales channel, and every product has to be in an eligible product stream that includes it. An order can only have one active return at a time. B2B employees require the return.manage permission and access to the order in their order history.",
         "operationId": "createOrderReturn",
         "parameters": [
           {
@@ -26985,18 +27379,9 @@
                         "reasonId": {
                           "type": "string",
                           "pattern": "^[0-9a-f]{32}$"
-                        },
-                        "internalComment": {
-                          "type": "string"
                         }
                       }
                     }
-                  },
-                  "includesShippingCosts": {
-                    "type": "boolean"
-                  },
-                  "internalComment": {
-                    "type": "string"
                   }
                 }
               }
@@ -27014,8 +27399,373 @@
               }
             }
           },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
           "400": {
             "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "description": "The order already has an active return (ORDER_RETURN__RETURN_ALREADY_ACTIVE), an item cannot be returned (ORDER_RETURN__LINE_ITEM_NOT_RETURNABLE) or the available return quantity would be exceeded (ORDER_RETURN__RETURN_QUANTITY_EXCEEDED)."
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/order-return": {
+      "get": {
+        "tags": [
+          "Order Return Management"
+        ],
+        "summary": "List the returns of the logged-in customer",
+        "description": "Lists returns of the logged-in customer, newest first. Supports the common Store API criteria parameters for paging, sorting and filtering as query parameters. B2B employees require the return.manage permission and only see returns for orders visible in their order history.\n\n**Available Associations:**\n- `order` - Order to which this return belongs.\n- `state` - Current state of the return.\n- `lineItems` - Line items of the return.",
+        "operationId": "readOrderReturns",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A paginated list of the customer's returns",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer"
+                    },
+                    "elements": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderReturn"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/order-return/reasons": {
+      "get": {
+        "tags": [
+          "Order Return Management"
+        ],
+        "summary": "List the return reasons a customer can choose",
+        "description": "Lists the active return reasons of the current sales channel in the context language, sorted by priority. Pass the id of a reason as `reasonId` when requesting a return. Responds with 403 (ORDER_RETURN__SELF_SERVICE_RETURNS_DISABLED) when self-service returns are disabled for the sales channel. B2B employees require the return.manage permission.",
+        "operationId": "readOrderReturnReasons",
+        "responses": {
+          "200": {
+            "description": "The return reasons of the sales channel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderReturnLineItemReason"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ]
+      }
+    },
+    "/order-return/{orderReturnId}/cancel": {
+      "post": {
+        "tags": [
+          "Order Return Management"
+        ],
+        "summary": "Cancel an open order return",
+        "description": "Cancels an open return of the logged-in customer and restores the captured line-item states. B2B employees require the return.manage permission and access to the order in their order history.",
+        "operationId": "cancelOrderReturn",
+        "parameters": [
+          {
+            "name": "orderReturnId",
+            "in": "path",
+            "description": "Identifier of the order return",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The order return was cancelled."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "description": "The return is no longer requested (ORDER_RETURN__RETURN_ALREADY_PROCESSED) or was created without restore data (ORDER_RETURN__RETURN_SNAPSHOTS_MISSING)."
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/order-return/{orderReturnId}/labels": {
+      "get": {
+        "tags": [
+          "Order Return Management"
+        ],
+        "summary": "List available return-label downloads",
+        "description": "Lists labels for a return owned by the logged-in customer. B2B employees require the return.manage permission and access to the order in their order history.",
+        "operationId": "listOrderReturnLabels",
+        "parameters": [
+          {
+            "name": "orderReturnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Available return-label download routes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "available",
+                    "labels"
+                  ],
+                  "properties": {
+                    "available": {
+                      "description": "Whether the return offers labels for download.",
+                      "type": "boolean"
+                    },
+                    "labels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "downloadUrl"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                          },
+                          "downloadUrl": {
+                            "description": "Authorized Store API route that downloads the label.",
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/order-return/{orderReturnId}/labels/download": {
+      "get": {
+        "tags": [
+          "Order Return Management"
+        ],
+        "summary": "Download all return-label files as one ZIP",
+        "description": "Downloads every label file of a return owned by the logged-in customer as one ZIP archive. External label links are not part of the archive. B2B employees require the return.manage permission and access to the order in their order history.",
+        "operationId": "downloadOrderReturnLabelArchive",
+        "parameters": [
+          {
+            "name": "orderReturnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ZIP archive of the label files",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "410": {
+            "description": "The return was cancelled or declined."
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/order-return-label/{orderReturnLabelId}/download": {
+      "get": {
+        "tags": [
+          "Order Return Management"
+        ],
+        "summary": "Download a return label",
+        "description": "Downloads a label after ownership checks. B2B employees require the return.manage permission and access to the order in their order history.",
+        "operationId": "downloadOrderReturnLabel",
+        "parameters": [
+          {
+            "name": "orderReturnLabelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private media file or authorized external redirect"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "410": {
+            "description": "The return was cancelled or declined."
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
           }
         },
         "security": [
