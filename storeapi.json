@@ -4144,6 +4144,7 @@
           "customerNumber",
           "firstName",
           "lastName",
+          "displayName",
           "email"
         ],
         "properties": {
@@ -4198,6 +4199,11 @@
           "lastName": {
             "description": "Last name of the customer.",
             "type": "string"
+          },
+          "displayName": {
+            "description": "The name to render for this customer: the contact person, or the company when a commercial account has none.",
+            "type": "string",
+            "readOnly": true
           },
           "email": {
             "description": "Email ID of the customer.",
@@ -4548,10 +4554,85 @@
       },
       "CustomerAddressBody": {
         "description": "Added since version: 6.0.0.0",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CustomerAddressUpdateBody"
+          },
+          {
+            "description": "A new address needs a contact person or a company.",
+            "anyOf": [
+              {
+                "required": [
+                  "firstName",
+                  "lastName"
+                ]
+              },
+              {
+                "required": [
+                  "company"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "CustomerAddressRead": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "readOnly": true
+          },
+          "customerId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "readOnly": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "countryState": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CountryState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "salutation": {
+            "$ref": "#/components/schemas/Salutation"
+          }
+        },
+        "required": [
+          "customerId",
+          "createdAt",
+          "updatedAt",
+          "country",
+          "salutation"
+        ]
+      },
+      "CustomerAddressUpdateBody": {
+        "description": "Added since version: 6.7.18.0",
         "required": [
           "countryId",
-          "firstName",
-          "lastName",
           "zipcode",
           "city",
           "street"
@@ -4570,9 +4651,11 @@
             "pattern": "^[0-9a-f]{32}$"
           },
           "firstName": {
+            "description": "Required, unless the address belongs to a commercial account in a shop that turned `nameFieldsRequiredForCompanyAccounts` off. A new address needs the company instead then, and an update that omits the name keeps the stored value.",
             "type": "string"
           },
           "lastName": {
+            "description": "Required, unless the address belongs to a commercial account in a shop that turned `nameFieldsRequiredForCompanyAccounts` off. A new address needs the company instead then, and an update that omits the name keeps the stored value.",
             "type": "string"
           },
           "zipcode": {
@@ -4592,7 +4675,7 @@
             ]
           },
           "company": {
-            "description": "Company of the address. Required when `accountType` is `business`.",
+            "description": "Company of the address. Required when `accountType` is `business`, and when a new address omits the contact person. An update that omits the company keeps the stored value only when the names are optional, see `firstName`. Otherwise it is stored as `null`.",
             "type": "string"
           },
           "street": {
@@ -4663,59 +4746,6 @@
           }
         ],
         "type": "object"
-      },
-      "CustomerAddressRead": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{32}$",
-            "readOnly": true
-          },
-          "customerId": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{32}$",
-            "readOnly": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "country": {
-            "$ref": "#/components/schemas/Country"
-          },
-          "countryState": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CountryState"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "salutation": {
-            "$ref": "#/components/schemas/Salutation"
-          }
-        },
-        "required": [
-          "customerId",
-          "createdAt",
-          "updatedAt",
-          "country",
-          "salutation"
-        ]
       },
       "CustomerGroup": {
         "description": "Added since version: 6.0.0.0",
@@ -6463,7 +6493,8 @@
           "id",
           "email",
           "firstName",
-          "lastName"
+          "lastName",
+          "displayName"
         ],
         "properties": {
           "id": {
@@ -6496,6 +6527,11 @@
           "company": {
             "description": "Name of the company.",
             "type": "string"
+          },
+          "displayName": {
+            "description": "The name to render for this order customer: the contact person, or the company when there is none.",
+            "type": "string",
+            "readOnly": true
           },
           "title": {
             "description": "Title name given to the customer like Dr, prof. etc.",
@@ -13608,10 +13644,6 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "firstName",
-                  "lastName"
-                ],
                 "properties": {
                   "salutationId": {
                     "description": "Id of the salutation for the customer account. Fetch options using `salutation` endpoint.",
@@ -13622,11 +13654,11 @@
                     "type": "string"
                   },
                   "firstName": {
-                    "description": "Customer first name. Value will be reused for shipping and billing address if not provided explicitly.",
+                    "description": "Customer first name. Value will be reused for shipping and billing address if not provided explicitly. Not required for a commercial account when the shop turned `nameFieldsRequiredForCompanyAccounts` off.",
                     "type": "string"
                   },
                   "lastName": {
-                    "description": "Customer last name. Value will be reused for shipping and billing address if not provided explicitly.",
+                    "description": "Customer last name. Value will be reused for shipping and billing address if not provided explicitly. Not required for a commercial account when the shop turned `nameFieldsRequiredForCompanyAccounts` off.",
                     "type": "string"
                   },
                   "birthdayDay": {
@@ -14288,7 +14320,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CustomerAddressBody"
+                "$ref": "#/components/schemas/CustomerAddressUpdateBody"
               }
             }
           }
@@ -14715,11 +14747,11 @@
                     "type": "string"
                   },
                   "firstName": {
-                    "description": "Customer first name. Required unless a `billingAddress` is sent, whose first name is used instead. When both are sent, this value also replaces the first name of the billing address.",
+                    "description": "Customer first name. Required unless a `billingAddress` is sent, whose first name is used instead. When both are sent, this value also replaces the first name of the billing address. Not required for a commercial account when the shop turned `nameFieldsRequiredForCompanyAccounts` off.",
                     "type": "string"
                   },
                   "lastName": {
-                    "description": "Customer last name. Required unless a `billingAddress` is sent, whose last name is used instead. When both are sent, this value also replaces the last name of the billing address.",
+                    "description": "Customer last name. Required unless a `billingAddress` is sent, whose last name is used instead. When both are sent, this value also replaces the last name of the billing address. Not required for a commercial account when the shop turned `nameFieldsRequiredForCompanyAccounts` off.",
                     "type": "string"
                   },
                   "acceptedDataProtection": {
@@ -14802,9 +14834,7 @@
                       },
                       {
                         "required": [
-                          "shippingAddress",
-                          "firstName",
-                          "lastName"
+                          "shippingAddress"
                         ],
                         "properties": {
                           "shippingAddress": {
@@ -14871,7 +14901,8 @@
                       },
                       {
                         "required": [
-                          "accountType"
+                          "accountType",
+                          "billingAddress"
                         ],
                         "properties": {
                           "accountType": {
@@ -14882,7 +14913,61 @@
                             ]
                           },
                           "billingAddress": {
-                            "description": "For a business account the billing address has to carry the `company`, which becomes the company of the customer. Only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled.",
+                            "description": "For a business account the billing address has to carry the `company`, which becomes the company of the customer. Before Shopware 6.8, this is only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled.",
+                            "allOf": [
+                              {
+                                "$ref": "#/components/schemas/CustomerAddressBody"
+                              },
+                              {
+                                "required": [
+                                  "company"
+                                ],
+                                "properties": {
+                                  "company": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "company": {
+                            "description": "Not read during registration. The company of the customer is taken from `billingAddress`, falling back to `shippingAddress`.",
+                            "type": "string"
+                          },
+                          "vatIds": {
+                            "description": "VAT IDs of the customer's company. Only valid when `accountType` is `business`, and only required when the country of the sent address has `vatIdRequired` enabled.",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "required": [
+                          "accountType",
+                          "shippingAddress"
+                        ],
+                        "not": {
+                          "required": [
+                            "billingAddress"
+                          ],
+                          "properties": {
+                            "billingAddress": {
+                              "$ref": "#/components/schemas/CustomerAddressBody"
+                            }
+                          }
+                        },
+                        "properties": {
+                          "accountType": {
+                            "description": "Type of the customer account. Can be `private` or `business`.",
+                            "type": "string",
+                            "enum": [
+                              "business"
+                            ]
+                          },
+                          "shippingAddress": {
+                            "description": "Without a `billingAddress`, the shipping address of a business account is its billing address too and has to carry the `company`, which becomes the company of the customer. Before Shopware 6.8, this is only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled.",
                             "allOf": [
                               {
                                 "$ref": "#/components/schemas/CustomerAddressBody"
@@ -24760,6 +24845,7 @@
                         "showBirthdayField",
                         "birthdayFieldRequired",
                         "showAccountTypeSelection",
+                        "nameFieldsRequiredForCompanyAccounts",
                         "showAdditionalAddressField1",
                         "additionalAddressField1Required",
                         "showAdditionalAddressField2",
@@ -24824,6 +24910,10 @@
                         "showAccountTypeSelection": {
                           "type": "boolean",
                           "description": "Whether the selection between a private and a commercial (company) account is shown"
+                        },
+                        "nameFieldsRequiredForCompanyAccounts": {
+                          "type": "boolean",
+                          "description": "Whether the first and last name fields are required for a commercial (company) account. The fields are always shown."
                         },
                         "showAdditionalAddressField1": {
                           "type": "boolean",
