@@ -19,7 +19,7 @@
       "404": {
         "description": "Not Found",
         "content": {
-          "application/vnd.api+json": {
+          "application/json": {
             "schema": {
               "$ref": "#/components/schemas/failure"
             },
@@ -33,7 +33,7 @@
               ]
             }
           },
-          "application/json": {
+          "application/vnd.api+json": {
             "schema": {
               "$ref": "#/components/schemas/failure"
             },
@@ -52,7 +52,7 @@
       "403": {
         "description": "Forbidden",
         "content": {
-          "application/vnd.api+json": {
+          "application/json": {
             "schema": {
               "$ref": "#/components/schemas/failure"
             },
@@ -66,7 +66,7 @@
               ]
             }
           },
-          "application/json": {
+          "application/vnd.api+json": {
             "schema": {
               "$ref": "#/components/schemas/failure"
             },
@@ -85,7 +85,7 @@
       "401": {
         "description": "Unauthorized",
         "content": {
-          "application/vnd.api+json": {
+          "application/json": {
             "schema": {
               "$ref": "#/components/schemas/failure"
             },
@@ -99,7 +99,7 @@
               ]
             }
           },
-          "application/json": {
+          "application/vnd.api+json": {
             "schema": {
               "$ref": "#/components/schemas/failure"
             },
@@ -118,7 +118,7 @@
       "400": {
         "description": "Bad Request",
         "content": {
-          "application/vnd.api+json": {
+          "application/json": {
             "schema": {
               "$ref": "#/components/schemas/failure"
             },
@@ -132,7 +132,7 @@
               ]
             }
           },
-          "application/json": {
+          "application/vnd.api+json": {
             "schema": {
               "$ref": "#/components/schemas/failure"
             },
@@ -151,7 +151,7 @@
       "429": {
         "description": "Too Many Requests",
         "content": {
-          "application/vnd.api+json": {
+          "application/json": {
             "schema": {
               "$ref": "#/components/schemas/failure"
             },
@@ -165,7 +165,7 @@
               ]
             }
           },
-          "application/json": {
+          "application/vnd.api+json": {
             "schema": {
               "$ref": "#/components/schemas/failure"
             },
@@ -897,7 +897,7 @@
       "CompressedCriteria": {
         "name": "_criteria",
         "in": "query",
-        "description": "Compressed and encoded criteria object. Format: base64url(gzip(json_encode(criteria))). This parameter allows passing complex criteria as a single encoded string instead of multiple query parameters. The criteria object should be JSON-encoded, then gzipped, and finally base64url-encoded. The criteria object structure is defined in the Criteria schema (see #/components/schemas/Criteria).",
+        "description": "Compressed and encoded criteria object. Format: base64url(gzip(json_encode(criteria))). This parameter allows passing complex criteria as a single encoded string instead of multiple query parameters. The criteria object should be JSON-encoded, then gzipped, and finally base64url-encoded. The criteria object structure is defined in the Criteria schema (see #/components/schemas/Criteria). Besides the criteria, the object can contain the other query parameters of the route, so it works as a compressed query string on every Store API GET route. A field in `_criteria` takes precedence over a query parameter of the same name, other query parameters are applied next to it.",
         "required": false,
         "schema": {
           "type": "string",
@@ -908,7 +908,7 @@
       "CompressedNoneFieldsCriteria": {
         "name": "_criteria",
         "in": "query",
-        "description": "Compressed and encoded criteria object. Format: base64url(gzip(json_encode(criteria))). This parameter allows passing complex criteria as a single encoded string instead of multiple query parameters. The criteria object should be JSON-encoded, then gzipped, and finally base64url-encoded. The criteria object structure is defined in the NoneFieldsCriteria schema (see #/components/schemas/NoneFieldsCriteria).",
+        "description": "Compressed and encoded criteria object. Format: base64url(gzip(json_encode(criteria))). This parameter allows passing complex criteria as a single encoded string instead of multiple query parameters. The criteria object should be JSON-encoded, then gzipped, and finally base64url-encoded. The criteria object structure is defined in the NoneFieldsCriteria schema (see #/components/schemas/NoneFieldsCriteria). Besides the criteria, the object can contain the other query parameters of the route, so it works as a compressed query string on every Store API GET route. A field in `_criteria` takes precedence over a query parameter of the same name, other query parameters are applied next to it.",
         "required": false,
         "schema": {
           "type": "string",
@@ -1497,13 +1497,30 @@
             "items": {
               "type": "object",
               "properties": {
+                "identifier": {
+                  "description": "Unique identity of the transaction within the cart, the same for the same transaction in the next calculation. `null` only for transactions an extension builds without one, it is always set from 6.8.0.0 on.",
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "paymentMethodId": {
                   "type": "string"
                 },
                 "amount": {
                   "$ref": "#/components/schemas/CalculatedPrice"
+                },
+                "payload": {
+                  "$ref": "#/components/schemas/OrderTransaction/properties/payload"
                 }
-              }
+              },
+              "required": [
+                "identifier"
+              ]
             },
             "properties": {
               "paymentMethodId": {
@@ -1565,6 +1582,17 @@
         "type": "object",
         "description": "A list of all cart errors, such as insufficient stocks, invalid addresses or vouchers.",
         "properties": {
+          "identifier": {
+            "description": "Unique identity of the delivery within the cart, the same for the same delivery in the next calculation. `null` only for deliveries an extension builds without one and for their shipping discount deliveries, it is always set from 6.8.0.0 on.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "deliveryDate": {
             "type": "object",
             "properties": {
@@ -1607,8 +1635,14 @@
           },
           "shippingMethod": {
             "$ref": "#/components/schemas/ShippingMethod"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/OrderDelivery/properties/payload"
           }
-        }
+        },
+        "required": [
+          "identifier"
+        ]
       },
       "CartDeliveryInformation": {
         "type": "object",
@@ -2301,6 +2335,134 @@
         },
         "type": "object"
       },
+      "CheckoutDraft": {
+        "description": "The checkout of a context: its cart, selected and available methods and the stored address of a visitor without a customer.",
+        "type": "object",
+        "required": [
+          "cart",
+          "prospectiveCustomer",
+          "shippingMethod",
+          "paymentMethod",
+          "currency",
+          "language",
+          "shippingMethods",
+          "paymentMethods",
+          "shippingCosts",
+          "apiAlias"
+        ],
+        "properties": {
+          "cart": {
+            "$ref": "#/components/schemas/Cart"
+          },
+          "prospectiveCustomer": {
+            "description": "The stored addresses of a visitor without a customer, to restore a checkout form. `null` for logged in customers and before an address was sent.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProspectiveCustomer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shippingMethod": {
+            "$ref": "#/components/schemas/ShippingMethod"
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "language": {
+            "type": "object",
+            "required": [
+              "name",
+              "localeCode"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "localeCode": {
+                "type": "string"
+              }
+            }
+          },
+          "shippingMethods": {
+            "description": "The shipping methods available for the context, with their prices. `null` with `methods=false`.",
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ShippingMethod"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paymentMethods": {
+            "description": "The payment methods available for the context. `null` with `methods=false`.",
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PaymentMethod"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shippingCosts": {
+            "description": "The costs per available shipping method with `shippingCosts=true`, otherwise `null`.",
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "shippingCost",
+                    "deliveryDate",
+                    "shippingMethod"
+                  ],
+                  "properties": {
+                    "shippingCost": {
+                      "$ref": "#/components/schemas/CalculatedPrice"
+                    },
+                    "deliveryDate": {
+                      "type": "object",
+                      "properties": {
+                        "earliest": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "latest": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    "shippingMethod": {
+                      "$ref": "#/components/schemas/ShippingMethod"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "apiAlias": {
+            "type": "string",
+            "const": "checkout_draft"
+          }
+        }
+      },
       "CmsBlock": {
         "description": "Added since version: 6.0.0.0",
         "required": [
@@ -2933,12 +3095,24 @@
             "pattern": "^[0-9a-f]{32}$",
             "description": "The language ID for which the cookie configuration was generated. Used to store hashes per language.",
             "example": "2fbb5fe2e29a4d70aa5854ce7ce3e20b"
+          },
+          "cookieHashes": {
+            "type": "object",
+            "description": "Hash of the configuration of each cookie, keyed by cookie name. Includes the data of every group listing the cookie. Can be used to detect which cookies were added or changed.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "cookie-preference": "0d1d3c4d4a2e5f1b7c9a8e6f5d4c3b2a",
+              "google-analytics-enabled": "7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d"
+            }
           }
         },
         "required": [
           "elements",
           "hash",
           "languageId",
+          "cookieHashes",
           "apiAlias"
         ],
         "example": {
@@ -3021,7 +3195,15 @@
             }
           ],
           "hash": "f86b6a872cb83dbd22d838ceda1aa3d4",
-          "languageId": "2fbb5fe2e29a4d70aa5854ce7ce3e20b"
+          "languageId": "2fbb5fe2e29a4d70aa5854ce7ce3e20b",
+          "cookieHashes": {
+            "session-": "3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f",
+            "timezone": "9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c",
+            "cookie-preference": "0d1d3c4d4a2e5f1b7c9a8e6f5d4c3b2a",
+            "google-analytics-enabled": "7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d",
+            "google-ads-enabled": "5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b",
+            "youtube-video": "1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e"
+          }
         }
       },
       "Country": {
@@ -4556,6 +4738,14 @@
             "description": "If boolean value is `true` gross value is displayed else, net value will be displayed to the customer.",
             "type": "boolean"
           },
+          "priceBasis": {
+            "description": "Defines which stored price value is authoritative when the tax display shows the other one. With `net` the gross is derived from the stored net value, with `gross` the net is derived from the stored gross value. Added since version: 6.7.17.0.",
+            "enum": [
+              "net",
+              "gross"
+            ],
+            "type": "string"
+          },
           "customFields": {
             "type": "object",
             "description": "Additional fields that offer a possibility to add own fields for the different program-areas."
@@ -4908,58 +5098,6 @@
         "type": "object",
         "additionalProperties": true
       },
-      "resource": {
-        "description": "\"Resource objects\" appear in a JSON API document to represent resources.",
-        "type": "object",
-        "required": [
-          "type",
-          "id"
-        ],
-        "properties": {
-          "type": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "attributes": {
-            "$ref": "#/components/schemas/attributes"
-          },
-          "relationships": {
-            "$ref": "#/components/schemas/relationships"
-          },
-          "links": {
-            "$ref": "#/components/schemas/links"
-          },
-          "meta": {
-            "$ref": "#/components/schemas/meta"
-          }
-        }
-      },
-      "relationshipLinks": {
-        "description": "A resource object **MAY** contain references to other resource objects (\"relationships\"). Relationships may be to-one or to-many. Relationships can be specified by including a member in a resource's links object.",
-        "type": "object",
-        "additionalProperties": true,
-        "properties": {
-          "self": {
-            "allOf": [
-              {
-                "description": "A `self` member, whose value is a URL for the relationship itself (a \"relationship URL\"). This URL allows the client to directly manipulate the relationship. For example, it would allow a client to remove an `author` from an `article` without deleting the people resource itself.",
-                "type": "array",
-                "items": {
-                  "type": "object"
-                }
-              },
-              {
-                "$ref": "#/components/schemas/link"
-              }
-            ]
-          },
-          "related": {
-            "$ref": "#/components/schemas/link"
-          }
-        }
-      },
       "links": {
         "type": "object",
         "additionalProperties": {
@@ -4991,82 +5129,6 @@
             }
           }
         ]
-      },
-      "attributes": {
-        "description": "Members of the attributes object (\"attributes\") represent information about the resource object in which it's defined.",
-        "type": "object",
-        "additionalProperties": true
-      },
-      "relationships": {
-        "description": "Members of the relationships object (\"relationships\") represent references from the resource object in which it's defined to other resource objects.",
-        "type": "object",
-        "additionalProperties": {
-          "$ref": "#/components/schemas/relationship"
-        }
-      },
-      "relationship": {
-        "description": "A relationship object describes links, resource linkage, or meta-information for a related resource.",
-        "type": "object",
-        "minProperties": 1,
-        "properties": {
-          "links": {
-            "$ref": "#/components/schemas/relationshipLinks"
-          },
-          "data": {
-            "description": "Member, whose value represents \"resource linkage\".",
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/relationshipToOne"
-              },
-              {
-                "$ref": "#/components/schemas/relationshipToMany"
-              }
-            ]
-          },
-          "meta": {
-            "$ref": "#/components/schemas/meta"
-          }
-        },
-        "additionalProperties": false
-      },
-      "relationshipToOne": {
-        "allOf": [
-          {
-            "description": "References to other resource objects in a to-one (\"relationship\"). Relationships can be specified by including a member in a resource's links object."
-          },
-          {
-            "$ref": "#/components/schemas/linkage"
-          }
-        ]
-      },
-      "relationshipToMany": {
-        "description": "An array of objects each containing \"type\" and \"id\" members for to-many relationships.",
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/linkage"
-        },
-        "uniqueItems": true
-      },
-      "linkage": {
-        "description": "The \"type\" and \"id\" to non-empty members.",
-        "type": "object",
-        "required": [
-          "type",
-          "id"
-        ],
-        "properties": {
-          "type": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{32}$"
-          },
-          "meta": {
-            "$ref": "#/components/schemas/meta"
-          }
-        },
-        "additionalProperties": false
       },
       "error": {
         "type": "object",
@@ -5325,7 +5387,7 @@
             "type": "boolean"
           },
           "payload": {
-            "$ref": "#/components/schemas/ProductJsonApi"
+            "$ref": "#/components/schemas/OrderLineItem/properties/payload"
           },
           "price": {
             "type": "object",
@@ -5473,8 +5535,8 @@
             "description": "Allows to change the quantity of the line item when set to true."
           },
           "states": {
-            "deprecated": true,
             "type": "array",
+            "deprecated": true,
             "items": {
               "type": "string",
               "enum": [
@@ -5494,6 +5556,46 @@
         "required": [
           "id",
           "type"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "const": "product"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "payload": {
+                  "$ref": "#/components/schemas/ProductLineItemPayload"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "const": "promotion"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "payload": {
+                  "$ref": "#/components/schemas/PromotionLineItemPayload"
+                }
+              }
+            }
+          }
         ]
       },
       "ListPrice": {
@@ -5681,30 +5783,48 @@
           },
           "mimeType": {
             "description": "A string sent along with a file indicating the type of the file. For example: image/jpeg.",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "fileExtension": {
             "description": "Type of file indication. For example: jpeg, png.",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "uploadedAt": {
             "description": "Date and time at which media was added.",
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time",
             "readOnly": true
           },
           "fileName": {
             "description": "Name of the media file uploaded.",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "fileSize": {
             "description": "Size of the file media file uploaded.",
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int64",
             "readOnly": true
           },
           "metaData": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "readOnly": true,
             "properties": {
               "height": {
@@ -5719,14 +5839,23 @@
             "description": "Details of the media file uploaded."
           },
           "config": {
-            "type": "object"
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "alt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "Alternate text for media."
           },
           "title": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "Title name give to the media."
           },
           "url": {
@@ -5734,7 +5863,10 @@
             "type": "string"
           },
           "path": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "hasFile": {
             "description": "Runtime field, cannot be used as part of the criteria.",
@@ -5745,7 +5877,10 @@
             "type": "boolean"
           },
           "customFields": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "description": "Additional fields that offer a possibility to add own fields for the different program-areas."
           },
           "createdAt": {
@@ -5754,7 +5889,10 @@
             "readOnly": true
           },
           "updatedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time",
             "readOnly": true
           },
@@ -5800,7 +5938,10 @@
             "pattern": "^[0-9a-f]{32}$"
           },
           "mediaThumbnailSizeId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "pattern": "^[0-9a-f]{32}$"
           },
           "width": {
@@ -5820,10 +5961,16 @@
             "type": "string"
           },
           "path": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "customFields": {
-            "type": "object",
+            "type": [
+              "object",
+              "null"
+            ],
             "description": "Additional fields that offer a possibility to add own fields for the different program-areas."
           },
           "createdAt": {
@@ -5832,7 +5979,10 @@
             "readOnly": true
           },
           "updatedAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time",
             "readOnly": true
           }
@@ -6387,6 +6537,7 @@
         "required": [
           "id",
           "orderId",
+          "identifier",
           "shippingOrderAddressId",
           "shippingMethodId",
           "stateId",
@@ -6413,6 +6564,17 @@
             "type": "string",
             "pattern": "^[0-9a-f]{32}$",
             "description": "Unique identity of order's version."
+          },
+          "identifier": {
+            "description": "Unique identity of the delivery in the cart the order was placed from. `null` for order deliveries that did not come from a cart delivery, such as those of older orders that were not recalculated since, or those written through the Admin API without one.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shippingOrderAddressId": {
             "description": "Unique identity of order's shipping address.",
@@ -6519,6 +6681,20 @@
               }
             },
             "type": "object"
+          },
+          "position": {
+            "description": "Position of the delivery in the cart the order was placed from, starting at 1.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "payload": {
+            "description": "Data extensions attached to the delivery in the cart. Core defines no keys. An empty payload is an empty array.",
+            "type": [
+              "object",
+              "array"
+            ],
+            "maxItems": 0,
+            "additionalProperties": true
           },
           "customFields": {
             "type": "object",
@@ -6782,150 +6958,7 @@
               "array"
             ],
             "maxItems": 0,
-            "properties": {
-              "categoryIds": {
-                "type": [
-                  "array",
-                  "null"
-                ],
-                "items": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{32}$"
-                },
-                "readOnly": true
-              },
-              "createdAt": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "Date in the storage format `Y-m-d H:i:s.v`, not RFC 3339.",
-                "pattern": "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3}$",
-                "readOnly": true
-              },
-              "customFields": {
-                "anyOf": [
-                  {
-                    "type": "object"
-                  },
-                  {
-                    "type": "array",
-                    "maxItems": 0
-                  }
-                ]
-              },
-              "features": {
-                "type": "array"
-              },
-              "isCloseout": {
-                "type": "boolean"
-              },
-              "isNew": {
-                "type": "boolean"
-              },
-              "manufacturerId": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "markAsTopseller": {
-                "type": "boolean"
-              },
-              "optionIds": {
-                "type": [
-                  "array",
-                  "null"
-                ],
-                "items": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{32}$"
-                },
-                "readOnly": true
-              },
-              "options": {
-                "description": "Variant options of the product as group and option name pairs.",
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "group": {
-                      "type": "string"
-                    },
-                    "option": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "group",
-                    "option"
-                  ]
-                }
-              },
-              "parentId": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "productNumber": {
-                "type": "string"
-              },
-              "propertyIds": {
-                "type": [
-                  "array",
-                  "null"
-                ],
-                "items": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{32}$"
-                },
-                "readOnly": true
-              },
-              "releaseDate": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "Date in the storage format `Y-m-d H:i:s.v`, not RFC 3339.",
-                "pattern": "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3}$"
-              },
-              "stock": {
-                "type": "integer",
-                "format": "int64"
-              },
-              "streamIds": {
-                "type": [
-                  "array",
-                  "null"
-                ],
-                "items": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{32}$"
-                },
-                "readOnly": true
-              },
-              "tagIds": {
-                "type": [
-                  "array",
-                  "null"
-                ],
-                "items": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{32}$"
-                },
-                "readOnly": true
-              },
-              "taxId": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "productType": {
-                "$ref": "#/components/schemas/Product/properties/type"
-              }
-            }
+            "additionalProperties": true
           },
           "good": {
             "description": "When set to true, it indicates the line item is physical else it is virtual.",
@@ -6965,15 +6998,22 @@
           },
           "type": {
             "description": "Type refers to the entity type of an item whether it is product or promotion for instance.",
-            "type": "string",
-            "enum": [
-              "product",
-              "credit",
-              "custom",
-              "promotion",
-              "container",
-              "discount",
-              "quantity"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "product",
+                  "credit",
+                  "custom",
+                  "promotion",
+                  "container",
+                  "discount",
+                  "quantity"
+                ]
+              },
+              {
+                "type": "string"
+              }
             ]
           },
           "customFields": {
@@ -7046,7 +7086,47 @@
             "maxItems": 0
           }
         },
-        "type": "object"
+        "type": "object",
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "const": "product"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "payload": {
+                  "$ref": "#/components/schemas/ProductLineItemPayload"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "const": "promotion"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "payload": {
+                  "$ref": "#/components/schemas/PromotionLineItemPayload"
+                }
+              }
+            }
+          }
+        ]
       },
       "OrderLineItemDownload": {
         "description": "Added since version: 6.4.19.0",
@@ -7166,6 +7246,7 @@
         "required": [
           "id",
           "orderId",
+          "identifier",
           "paymentMethodId",
           "amount",
           "stateId"
@@ -7190,6 +7271,17 @@
             "type": "string",
             "pattern": "^[0-9a-f]{32}$",
             "description": "Unique identity of an order's version."
+          },
+          "identifier": {
+            "description": "Unique identity of the transaction in the cart the order was placed from. `null` for order transactions that did not come from a cart transaction, such as the one a payment method change adds after checkout, those of older orders that were not recalculated while awaiting payment, or those written through the Admin API without one.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "paymentMethodId": {
             "description": "Unique identity of payment method.",
@@ -7270,6 +7362,15 @@
             "description": "Unique identity of state.",
             "type": "string",
             "pattern": "^[0-9a-f]{32}$"
+          },
+          "payload": {
+            "description": "Data extensions attached to the transaction in the cart. Core defines no keys. An empty payload is an empty array.",
+            "type": [
+              "object",
+              "array"
+            ],
+            "maxItems": 0,
+            "additionalProperties": true
           },
           "customFields": {
             "type": "object",
@@ -8793,6 +8894,67 @@
           "product"
         ]
       },
+      "ProductDocument": {
+        "description": "Added since version: 6.7.17.0",
+        "required": [
+          "id",
+          "productId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "versionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "productId": {
+            "description": "Unique identity of the product.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "productVersionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "position": {
+            "description": "The order in which the documents of a product are displayed.",
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "description": "Display name of the document in this language.",
+            "type": "string"
+          },
+          "mediaId": {
+            "description": "Unique identity of the file of the document in this language.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "customFields": {
+            "type": "object"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "translated": {
+            "type": "object"
+          },
+          "media": {
+            "$ref": "#/components/schemas/Media",
+            "description": "File of the document in the current language. Only set by the product documents route and the CMS slot; `null` when documents are loaded as an association."
+          }
+        },
+        "type": "object"
+      },
       "ProductDownload": {
         "description": "Added since version: 6.4.19.0",
         "required": [
@@ -8854,1150 +9016,208 @@
         },
         "type": "object"
       },
-      "ProductJsonApi": {
-        "description": "Added since version: 6.0.0.0",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/resource",
-            "required": [
-              "options"
+      "ProductLineItemPayload": {
+        "description": "Payload of a `product` line item: a snapshot of the product taken when the line item was calculated. An order keeps the payload of the version that placed it, so orders from older versions can lack keys added since. Extensions declare the keys they add in their own Store API schema files, which adds them here; undeclared keys aren't part of this schema.",
+        "type": "object",
+        "required": [
+          "categoryIds",
+          "createdAt",
+          "customFields",
+          "features",
+          "isCloseout",
+          "isNew",
+          "manufacturerId",
+          "markAsTopseller",
+          "optionIds",
+          "options",
+          "parentId",
+          "productNumber",
+          "propertyIds",
+          "releaseDate",
+          "stock",
+          "streamIds",
+          "tagIds",
+          "taxId"
+        ],
+        "properties": {
+          "categoryIds": {
+            "type": [
+              "array",
+              "null"
             ],
-            "properties": {
-              "options": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "required": [
-                    "group",
-                    "option",
-                    "translated"
-                  ],
-                  "properties": {
-                    "group": {
-                      "type": "string"
-                    },
-                    "option": {
-                      "type": "string"
-                    },
-                    "translated": {
-                      "type": "object",
-                      "properties": {
-                        "group": {
-                          "type": "string"
-                        },
-                        "option": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "group",
-                        "option"
-                      ]
-                    }
-                  }
-                }
-              }
-            }
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "readOnly": true
           },
-          {
-            "required": [
-              "id",
-              "taxId",
-              "productNumber",
-              "stock",
-              "name"
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
             ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "versionId": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "parentId": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "parentVersionId": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "manufacturerId": {
-                "description": "Unique identity of the manufacturer.",
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "productManufacturerVersionId": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "unitId": {
-                "description": "Unique identity of the unit.",
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "taxId": {
-                "description": "Unique identity of tax.",
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "coverId": {
-                "description": "Unique identity of a ProductMedia item used as product cover.",
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "productMediaVersionId": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "deliveryTimeId": {
-                "description": "Unique identity of delivery time.",
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "canonicalProductId": {
-                "description": "Unique identity of canonical product.",
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "canonicalProductVersionId": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "cmsPageId": {
-                "description": "Unique identity of CMS page.",
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "cmsPageVersionId": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "openGraphMediaId": {
-                "description": "Media used as Open Graph image for social media sharing.",
-                "type": "string",
-                "pattern": "^[0-9a-f]{32}$"
-              },
-              "productNumber": {
-                "description": "Unique number assigned to individual products. Define rules for automatic assignment of every product creation as per your number range.",
-                "type": "string"
-              },
-              "restockTime": {
-                "description": "The restock time in days indicates how long it will take until a sold out item is back in stock.",
-                "type": "integer",
-                "format": "int64"
-              },
-              "active": {
-                "description": "When boolean value is `true`, the products are available for selection in the storefront for purchase.",
-                "type": "boolean"
-              },
-              "available": {
-                "description": "Indicates weather the product is available or not.",
-                "type": "boolean",
-                "readOnly": true
-              },
-              "isCloseout": {
-                "description": "When the value is set to true, the product is hidden when sold out.",
-                "type": "boolean"
-              },
-              "availableStock": {
-                "description": "Indicates the number of products still available. This value results from the stock minus the open orders.",
-                "type": "integer",
-                "format": "int64",
-                "readOnly": true
-              },
-              "stock": {
-                "description": "Indicates the number of products available.",
-                "type": "integer",
-                "format": "int64"
-              },
-              "displayGroup": {
-                "description": "Runtime field, cannot be used as part of the criteria.",
-                "type": "string",
-                "readOnly": true
-              },
-              "manufacturerNumber": {
-                "description": "Unique number that describes the manufacturer.",
-                "type": "string"
-              },
-              "ean": {
-                "description": "Indicates EAN of the product.",
-                "type": "string"
-              },
-              "purchaseSteps": {
-                "description": "Specifies the scales in which the item is to be offered. For example, a scale of 2 means that your customers can purchase 2, 4, 6 products, etc., but not 1, 3 or 5.",
-                "type": "integer",
-                "format": "int64"
-              },
-              "maxPurchase": {
-                "description": "Maximum number of items that can be purchased.",
-                "type": "integer",
-                "format": "int64"
-              },
-              "minPurchase": {
-                "description": "Minimum number of items that can be purchased.",
-                "type": "integer",
-                "format": "int64"
-              },
-              "purchaseUnit": {
-                "description": "Quantity of the item purchased. For example, 500ml, 2kg, etc.",
-                "type": "number",
-                "format": "float"
-              },
-              "referenceUnit": {
-                "description": "Price of purchased item calculated as per the reference unit. Say, you bought 500ml of milk and the price is calculated in reference to 1000ml.",
-                "type": "number",
-                "format": "float"
-              },
-              "shippingFree": {
-                "description": "Indicates weather the shipping price is free or not.",
-                "type": "boolean"
-              },
-              "markAsTopseller": {
-                "description": "Indicates weather the product is top seller or not.",
-                "type": "boolean"
-              },
-              "weight": {
-                "description": "The weight of the product.",
-                "type": "number",
-                "format": "float"
-              },
-              "width": {
-                "description": "The width of the product.",
-                "type": "number",
-                "format": "float"
-              },
-              "height": {
-                "description": "The height of the product.",
-                "type": "number",
-                "format": "float"
-              },
-              "length": {
-                "description": "The length of the product.",
-                "type": "number",
-                "format": "float"
-              },
-              "releaseDate": {
-                "description": "The release date of a product or product model. This can be used to distinguish the exact variant of a product.",
-                "type": "string",
-                "format": "date-time"
-              },
-              "ratingAverage": {
-                "description": "Average of all the ratings.",
-                "type": "number",
-                "format": "float",
-                "readOnly": true
-              },
-              "categoryTree": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{32}$"
-                },
-                "readOnly": true
-              },
-              "propertyIds": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{32}$"
-                },
-                "readOnly": true
-              },
-              "optionIds": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{32}$"
-                },
-                "readOnly": true
-              },
-              "streamIds": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{32}$"
-                },
-                "readOnly": true
-              },
-              "tagIds": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{32}$"
-                },
-                "readOnly": true
-              },
-              "categoryIds": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "pattern": "^[0-9a-f]{32}$"
-                },
-                "readOnly": true
-              },
-              "childCount": {
-                "type": "integer",
-                "format": "int64",
-                "readOnly": true
-              },
-              "sales": {
-                "description": "Frequency of the product sales.",
-                "type": "integer",
-                "format": "int64",
-                "readOnly": true
-              },
-              "metaDescription": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "keywords": {
-                "type": "string"
-              },
-              "description": {
-                "type": "string"
-              },
-              "descriptionTeaser": {
-                "description": "Read-only, HTML-stripped excerpt of the description, derived on write.",
-                "type": "string",
-                "readOnly": true
-              },
-              "metaTitle": {
-                "type": "string"
-              },
-              "packUnit": {
-                "type": "string"
-              },
-              "packUnitPlural": {
-                "type": "string"
-              },
-              "customFields": {
+            "description": "Date in the storage format `Y-m-d H:i:s.v`, not RFC 3339.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3}$",
+            "readOnly": true
+          },
+          "customFields": {
+            "anyOf": [
+              {
                 "type": "object"
               },
-              "ogTitle": {
-                "type": "string"
-              },
-              "ogDescription": {
-                "type": "string"
-              },
-              "type": {
-                "description": "The type of the product, e.g., physical or digital.",
-                "type": "string",
-                "enum": [
-                  "physical",
-                  "digital"
-                ]
-              },
-              "states": {
+              {
                 "type": "array",
-                "items": {
+                "maxItems": 0
+              }
+            ]
+          },
+          "features": {
+            "description": "Essential characteristics of the product's feature set, in display order.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
                   "type": "string"
                 },
-                "readOnly": true,
-                "deprecated": true
-              },
-              "calculatedPrice": {
-                "type": "object"
-              },
-              "calculatedPrices": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false
+                "value": {
+                  "description": "Depends on `type`, for example a string, a price or a list of property options."
+                },
+                "type": {
+                  "type": "string"
                 }
               },
-              "calculatedMaxPurchase": {
-                "description": "Runtime field, cannot be used as part of the criteria.",
-                "type": "integer",
-                "format": "int64"
-              },
-              "calculatedCheapestPrice": {
-                "type": "object"
-              },
-              "isNew": {
-                "description": "Runtime field, cannot be used as part of the criteria.",
-                "type": "boolean"
-              },
-              "sortedProperties": {
-                "type": "object"
-              },
-              "measurements": {
-                "type": "object"
-              },
-              "createdAt": {
-                "type": "string",
-                "format": "date-time",
-                "readOnly": true
-              },
-              "updatedAt": {
-                "type": "string",
-                "format": "date-time",
-                "readOnly": true
-              },
-              "translated": {
-                "type": "object"
-              },
-              "relationships": {
-                "properties": {
-                  "downloads": {
-                    "description": "Downloadable files associated with the product (e.g., manuals, digital content)",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/downloads"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "product_download"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "d07d50a751bc6ddf12bf3af0efee9b45"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "parent": {
-                    "description": "Unique identity of the product.",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/parent"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "type": "string",
-                            "example": "product"
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{32}$",
-                            "example": "d0e45878043844ffc41aac437e86b602"
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "children": {
-                    "description": "Product variants that inherit from this parent product",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/children"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "product"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "268184c12df027f536154d099d497b31"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "deliveryTime": {
-                    "description": "Estimated delivery time for the product",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/deliveryTime"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "type": "string",
-                            "example": "delivery_time"
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{32}$",
-                            "example": "8c888ae25a7bd42057370e31f7e01044"
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "tax": {
-                    "description": "Tax configuration (rate and calculation rules)",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/tax"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "type": "string",
-                            "example": "tax"
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{32}$",
-                            "example": "06565e5611f23fdf8cc43e5077b92b54"
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "manufacturer": {
-                    "description": "Product manufacturer or brand information",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/manufacturer"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "type": "string",
-                            "example": "product_manufacturer"
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{32}$",
-                            "example": "c2904bca62b22443d6cf5e9d89cab204"
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "unit": {
-                    "description": "Product unit of measure (e.g., piece, liter, kg)",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/unit"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "type": "string",
-                            "example": "unit"
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{32}$",
-                            "example": "3e34bdebd9bd5edda27e8728904a2552"
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "cover": {
-                    "description": "Main product image displayed in listings and detail pages",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/cover"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "type": "string",
-                            "example": "product_media"
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{32}$",
-                            "example": "41d0e299ca1abeb2094852da042165c7"
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "openGraphMedia": {
-                    "description": "Open Graph image for social media sharing",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/openGraphMedia"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "type": "string",
-                            "example": "media"
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{32}$",
-                            "example": "bbda52d941a3452369a00f2880f4f358"
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "cmsPage": {
-                    "description": "Custom CMS page layout for the product detail page",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/cmsPage"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "type": "string",
-                            "example": "cms_page"
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{32}$",
-                            "example": "7b1460918b1abb93311108f3dc021c9b"
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "canonicalProduct": {
-                    "description": "Canonical product reference for variant consolidation and SEO purposes",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/canonicalProduct"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "type": "string",
-                            "example": "product"
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{32}$",
-                            "example": "023995a50b56c0de077323e958b2bbcd"
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "media": {
-                    "description": "Product images and media gallery",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/media"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "product_media"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "62933a2951ef01f4eafd9bdf4d3cd2f0"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "crossSellings": {
-                    "description": "Cross-selling configurations (related products, accessories, similar items)",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/crossSellings"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "product_cross_selling"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "89936e14544d1b403cecef938101b6b0"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "configuratorSettings": {
-                    "description": "Variant configurator settings defining available options for product variants",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/configuratorSettings"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "product_configurator_setting"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "c0827fee13725d41f1fd7e292243f5aa"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "productReviews": {
-                    "description": "Customer reviews and ratings for the product",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/productReviews"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "product_review"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "01e78541ea343ed72424a5222796a4cd"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "mainCategories": {
-                    "description": "Primary category assignments per sales channel for SEO and navigation",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/mainCategories"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "main_category"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "1fb731fc4139cbb575429e28846f0c39"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "seoUrls": {
-                    "description": "SEO-friendly URLs for the product across different sales channels",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/seoUrls"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "seo_url"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "5321b5a71127b8b98cdd4b068ad56c4c"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "options": {
-                    "description": "Product variant options (e.g., size, color) that define different variants",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/options"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "property_group_option"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "93da65a9fd0004d9477aeac024e08e15"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "properties": {
-                    "description": "Product properties and characteristics for filtering",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/properties"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "property_group_option"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "74693d2fc58b46bd06410f278e39aa71"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "categories": {
-                    "description": "Categories this product is assigned to",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/categories"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "category"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "b0b5ccb4a195a07fd3eed14affb8695f"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "streams": {
-                    "description": "Dynamic product streams this product belongs to based on defined filters",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/streams"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "product_stream"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "2f6f4768f1c2d7c8f1f54823723f1a70"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "categoriesRo": {
-                    "description": "Read-only category tree including all parent categories for optimized queries",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/categoriesRo"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "category"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "7f0702d3a90d965b8c9158c451f43fdb"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "tags": {
-                    "description": "Tags for organizing and filtering products",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/tags"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "example": "tag"
-                            },
-                            "id": {
-                              "type": "string",
-                              "example": "d57ac45256849d9b13e2422d91580fb9"
-                            }
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "seoCategory": {
-                    "description": "Main category used for SEO URL generation in the current sales channel",
-                    "properties": {
-                      "links": {
-                        "type": "object",
-                        "properties": {
-                          "related": {
-                            "type": "string",
-                            "format": "uri-reference",
-                            "example": "/product/deb10517653c255364175796ace3553f/seoCategory"
-                          }
-                        }
-                      },
-                      "data": {
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "type": "string",
-                            "example": "category"
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{32}$",
-                            "example": "9354d004d12e03d35ad8292bf0bb234d"
-                          }
-                        }
-                      }
-                    },
-                    "type": "object"
-                  }
-                },
-                "type": "object"
-              }
+              "required": [
+                "label",
+                "value",
+                "type"
+              ]
+            }
+          },
+          "isCloseout": {
+            "type": "boolean"
+          },
+          "isNew": {
+            "type": "boolean"
+          },
+          "manufacturerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "markAsTopseller": {
+            "type": "boolean"
+          },
+          "optionIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
             },
-            "type": "object"
+            "readOnly": true
+          },
+          "options": {
+            "description": "Variant options of the product as group and option name pairs.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group": {
+                  "type": "string"
+                },
+                "option": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "group",
+                "option"
+              ]
+            }
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "productNumber": {
+            "type": "string"
+          },
+          "propertyIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "readOnly": true
+          },
+          "releaseDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Date in the storage format `Y-m-d H:i:s.v`, not RFC 3339.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3}$"
+          },
+          "stock": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "streamIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "readOnly": true
+          },
+          "tagIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "readOnly": true
+          },
+          "taxId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "uneceCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "UN/ECE Recommendation 20 or 21 code of the product unit when the line item was calculated."
+          },
+          "purchaseUnit": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Content of one sales unit in the product unit, for example 0.5 for a 500 g pack sold in kilograms."
+          },
+          "productType": {
+            "$ref": "#/components/schemas/Product/properties/type",
+            "description": "Can be missing on carts saved before 6.7.7.0."
           }
-        ]
+        }
       },
       "ProductListingCriteria": {
         "allOf": [
@@ -10672,6 +9892,198 @@
         },
         "type": "object"
       },
+      "PromotionLineItemPayload": {
+        "description": "Payload of a `promotion` line item: the discount it applies and the promotion it belongs to. An order keeps the payload of the version that placed it, so orders from older versions can lack keys added since. Extensions declare the keys they add in their own Store API schema files, which adds them here; undeclared keys aren't part of this schema.",
+        "type": "object",
+        "required": [
+          "code",
+          "conditionRuleIds",
+          "discountId",
+          "discountScope",
+          "discountType",
+          "exclusions",
+          "filter",
+          "groupId",
+          "hasGlobalRedemptionLimit",
+          "hasPersonaRestriction",
+          "limitedRedemptions",
+          "maxValue",
+          "preventCombination",
+          "priority",
+          "promotionCodeType",
+          "promotionId",
+          "setGroups",
+          "value"
+        ],
+        "properties": {
+          "code": {
+            "description": "Code the promotion was redeemed with. Empty for promotions without a code.",
+            "type": "string"
+          },
+          "promotionId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "discountId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "discountType": {
+            "type": "string",
+            "enum": [
+              "absolute",
+              "percentage",
+              "fixed",
+              "fixed_unit"
+            ]
+          },
+          "discountScope": {
+            "type": "string",
+            "enum": [
+              "cart",
+              "delivery",
+              "set",
+              "setgroup"
+            ]
+          },
+          "value": {
+            "description": "Configured discount value as a numeric string.",
+            "type": "string"
+          },
+          "maxValue": {
+            "description": "Maximum discount of a percentage discount in the cart currency as a numeric string. Empty if there is no maximum.",
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "promotionCodeType": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "individual",
+              "global"
+            ]
+          },
+          "preventCombination": {
+            "type": "boolean"
+          },
+          "exclusions": {
+            "description": "IDs of promotions that cannot be combined with this one.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          "limitedRedemptions": {
+            "type": "boolean"
+          },
+          "hasGlobalRedemptionLimit": {
+            "type": "boolean"
+          },
+          "hasPersonaRestriction": {
+            "type": "boolean"
+          },
+          "conditionRuleIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          "groupId": {
+            "description": "Set group the discount applies to. Empty unless `discountScope` is `setgroup`.",
+            "type": "string"
+          },
+          "setGroups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "groupId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{32}$"
+                },
+                "packagerKey": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                },
+                "sorterKey": {
+                  "type": "string"
+                },
+                "rules": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "considerAdvancedRules": {
+                "type": "boolean"
+              },
+              "sorterKey": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "applierKey": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "usageKey": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pickerKey": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "composition": {
+            "description": "Line items the discount was spread over, with the discount amount each one received. Not set for delivery discounts.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "discount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "quantity",
+                "discount"
+              ]
+            }
+          }
+        }
+      },
       "PropertyGroup": {
         "description": "Added since version: 6.0.0.0",
         "required": [
@@ -10807,6 +10219,111 @@
           }
         },
         "type": "object"
+      },
+      "ProspectiveCustomerAddress": {
+        "type": "object",
+        "description": "The parts of an address that rules, tax rules and shipping costs read. Only `countryId` is required, so that an address can be sent while it is still being typed.",
+        "required": [
+          "countryId"
+        ],
+        "properties": {
+          "countryId": {
+            "description": "Country of the address. It also becomes the country of the context.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "countryStateId": {
+            "description": "Country state of the address, it has to belong to the country.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "zipcode": {
+            "description": "Zip code, validated with the zip code rules of the country.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "street": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          }
+        }
+      },
+      "ProspectiveCustomer": {
+        "type": "object",
+        "description": "The addresses a visitor without a customer has entered. Rules are matched as if the visitor registered as a new guest of the default customer group right now. Removed when a customer logs in or registers.",
+        "required": [
+          "shippingAddress",
+          "billingAddress",
+          "apiAlias"
+        ],
+        "properties": {
+          "shippingAddress": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProspectiveCustomerAddress"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "apiAlias"
+                ],
+                "properties": {
+                  "apiAlias": {
+                    "type": "string",
+                    "const": "prospective_customer_address"
+                  }
+                }
+              }
+            ]
+          },
+          "billingAddress": {
+            "description": "`null` when the billing address is the shipping address.",
+            "oneOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProspectiveCustomerAddress"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "apiAlias"
+                    ],
+                    "properties": {
+                      "apiAlias": {
+                        "type": "string",
+                        "const": "prospective_customer_address"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "apiAlias": {
+            "type": "string",
+            "const": "prospective_customer"
+          }
+        }
       },
       "ReferencePrice": {
         "type": "object",
@@ -11392,6 +10909,17 @@
                 "description": "Anonymous IP address of the customer for last session."
               }
             }
+          },
+          "prospectiveCustomer": {
+            "description": "Only set without a customer, after the visitor has sent a `shippingAddress`.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProspectiveCustomer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "paymentMethod": {
             "$ref": "#/components/schemas/PaymentMethod",
@@ -12149,6 +11677,13 @@
           "name": {
             "type": "string",
             "description": "Full name of the unit, e.g., Meter, kilogram."
+          },
+          "uneceCode": {
+            "description": "Internationally recognized UN/ECE Recommendation 20 or 21 unit code. For example, H87, KGM, XBX, etc.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "customFields": {
             "type": "object",
@@ -14117,19 +13652,18 @@
                       {
                         "properties": {
                           "accountType": {
-                            "description": "Type of the customer account. Default value is 'private'.",
+                            "description": "Type of the customer account. If it is omitted, the customer keeps the current account type.",
                             "type": "string",
                             "enum": [
                               "private"
-                            ],
-                            "default": "private"
+                            ]
                           },
                           "company": {
-                            "description": "Not used for a private account, the value is cleared.",
+                            "description": "Cleared for a private account. If `accountType` is omitted for a business customer, the company is only changed when it is sent, and must not be empty then.",
                             "type": "string"
                           },
                           "vatIds": {
-                            "description": "Not used for a private account, the value is cleared.",
+                            "description": "Cleared for a private account. If `accountType` is omitted for a business customer, the VAT IDs are only changed when they are sent, and are validated as for `business` then.",
                             "type": "array",
                             "items": {
                               "type": "string"
@@ -14155,7 +13689,7 @@
                             "type": "string"
                           },
                           "vatIds": {
-                            "description": "VAT IDs of the customer's company. Only valid when `accountType` is `business`, and only required when the country of the default billing address has `vatIdRequired` enabled.",
+                            "description": "VAT IDs of the customer's company. Only valid when `accountType` is `business`, and validated against the country of the active billing address: required when it has `vatIdRequired` enabled, and checked against its VAT ID pattern when it has `checkVatIdPattern` enabled.",
                             "type": "array",
                             "items": {
                               "type": "string"
@@ -16306,6 +15840,9 @@
             }
           },
           {
+            "$ref": "#/components/parameters/CompressedCriteria"
+          },
+          {
             "$ref": "#/components/parameters/swLanguageId"
           },
           {
@@ -16672,6 +16209,10 @@
           "401": {
             "$ref": "#/components/responses/401",
             "description": "The `sw-access-key` header is missing."
+          },
+          "429": {
+            "$ref": "#/components/responses/429",
+            "description": "Too many repeated line item additions. Wait for the number of seconds provided in the error before retrying."
           }
         },
         "security": [
@@ -16783,6 +16324,76 @@
         "security": [
           {
             "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/checkout/cart/reorder/{orderId}": {
+      "post": {
+        "tags": [
+          "Cart"
+        ],
+        "summary": "Add the products of an order to the cart",
+        "description": "This route adds the product line items of an existing order to the current cart. Only the order id is sent; the order is resolved for the logged-in customer and the current sales channel. Products that are no longer available in the sales channel are skipped and reported as errors on the returned cart.",
+        "operationId": "reorder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "description": "Identifier of the order whose products should be added to the cart.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The updated cart.",
+            "headers": {
+              "sw-context-token": {
+                "description": "Contains sw-context-token value",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "403": {
+            "$ref": "#/components/responses/403",
+            "description": "No customer is logged in."
+          },
+          "404": {
+            "$ref": "#/components/responses/404",
+            "description": "The `orderId` does not reference an order of the logged-in customer in this sales channel."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
           }
         ]
       }
@@ -17012,6 +16623,299 @@
           },
           {
             "$ref": "#/components/parameters/swContextSource"
+          }
+        ]
+      }
+    },
+    "/checkout/draft": {
+      "get": {
+        "tags": [
+          "Cart"
+        ],
+        "summary": "Fetch the checkout draft",
+        "description": "Returns the recalculated cart together with the available shipping and payment methods and the stored addresses of a visitor without a customer. Never changes the context or the token.",
+        "operationId": "readCheckoutDraft",
+        "parameters": [
+          {
+            "name": "methods",
+            "in": "query",
+            "required": false,
+            "description": "Set to `false` to skip the available shipping and payment methods, they are returned as `null`.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "shippingCosts",
+            "in": "query",
+            "required": false,
+            "description": "Calculates the costs of every available shipping method, like `/store-api/shipping-cost/cart`. Recalculates the cart once per shipping method and asks the Checkout Gateway for the available methods.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "checkoutGateway",
+            "in": "query",
+            "required": false,
+            "description": "Runs the Checkout Gateway of the installed apps, which can remove methods and add cart errors.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "taxed",
+            "in": "query",
+            "required": false,
+            "description": "Runs the tax providers, like `GET /store-api/checkout/cart?taxed=1`.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recalculated checkout of the current context.",
+            "headers": {
+              "sw-context-token": {
+                "description": "The context token to continue with. A Context Gateway command can replace it.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "`contextGateway` was sent, it is only accepted with `PATCH`."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Cart"
+        ],
+        "summary": "Change the checkout and fetch the recalculated draft",
+        "description": "Accepts every field of `PATCH /store-api/context` and applies the change through that route, then returns the same draft as `GET`. Unlike `PATCH /store-api/context`, unknown fields are rejected. Changes of an address or a method are rate limited per context token; clients should debounce input and only enable the optional parts when they show them.",
+        "operationId": "updateCheckoutDraft",
+        "parameters": [
+          {
+            "name": "methods",
+            "in": "query",
+            "required": false,
+            "description": "Set to `false` to skip the available shipping and payment methods, they are returned as `null`.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "shippingCosts",
+            "in": "query",
+            "required": false,
+            "description": "Calculates the costs of every available shipping method, like `/store-api/shipping-cost/cart`. Recalculates the cart once per shipping method and asks the Checkout Gateway for the available methods.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "checkoutGateway",
+            "in": "query",
+            "required": false,
+            "description": "Runs the Checkout Gateway of the installed apps, which can remove methods and add cart errors.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "taxed",
+            "in": "query",
+            "required": false,
+            "description": "Runs the tax providers, like `GET /store-api/checkout/cart?taxed=1`.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currencyId": {
+                    "description": "Currency",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "languageId": {
+                    "description": "Language",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "billingAddressId": {
+                    "description": "Billing Address",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "shippingAddressId": {
+                    "description": "Shipping Address",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "paymentMethodId": {
+                    "description": "Payment Method",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "shippingMethodId": {
+                    "description": "Shipping Method",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "countryId": {
+                    "description": "Country",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "countryStateId": {
+                    "description": "Country State",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "shippingAddress": {
+                    "description": "Only without a logged in customer: the address the visitor has entered so far, stored as the `prospectiveCustomer` of the context. Replaces the stored shipping address, its country becomes the context country. `null` removes the prospective customer.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/ProspectiveCustomerAddress"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "billingAddress": {
+                    "description": "Only without a logged in customer: a billing address that differs from the shipping address. `null` removes it.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/ProspectiveCustomerAddress"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "contextGateway": {
+                    "description": "Runs the Context Gateway of the app named in `appName` after the change. The app can change the context and the token.",
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "appName": {
+                    "description": "The installed app whose Context Gateway runs with `contextGateway`.",
+                    "type": "string"
+                  },
+                  "data": {
+                    "description": "Passed on to the Context Gateway of the app with `contextGateway`, like the `data` of `POST /store-api/context/gateway`.",
+                    "type": "object"
+                  },
+                  "methods": {
+                    "description": "Same as the query parameter.",
+                    "type": "boolean"
+                  },
+                  "shippingCosts": {
+                    "description": "Same as the query parameter.",
+                    "type": "boolean"
+                  },
+                  "checkoutGateway": {
+                    "description": "Same as the query parameter.",
+                    "type": "boolean"
+                  },
+                  "taxed": {
+                    "description": "Same as the query parameter.",
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recalculated checkout of the current context.",
+            "headers": {
+              "sw-context-token": {
+                "description": "The context token to continue with. A Context Gateway command can replace it.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "An unknown field was sent, or a field is invalid, see `PATCH /store-api/context`."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "403": {
+            "$ref": "#/components/responses/403",
+            "description": "A billing or shipping address id was sent without a logged in customer."
+          },
+          "429": {
+            "$ref": "#/components/responses/429",
+            "description": "Too many address or method changes for this context token. Wait for the number of seconds in the `Retry-After` header before retrying."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
           }
         ]
       }
@@ -17266,6 +17170,9 @@
             }
           },
           {
+            "$ref": "#/components/parameters/CompressedCriteria"
+          },
+          {
             "$ref": "#/components/parameters/swLanguageId"
           },
           {
@@ -17500,14 +17407,36 @@
                     "pattern": "^[0-9a-f]{32}$"
                   },
                   "countryId": {
-                    "description": "Country",
+                    "description": "Country. Without a logged in customer, a country that differs from the stored `shippingAddress` removes the prospective customer.",
                     "type": "string",
                     "pattern": "^[0-9a-f]{32}$"
                   },
                   "countryStateId": {
-                    "description": "Country State",
+                    "description": "Country State. Without a logged in customer, a state that differs from the stored `shippingAddress` removes the prospective customer.",
                     "type": "string",
                     "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "shippingAddress": {
+                    "description": "Only without a logged in customer: the address the visitor has entered so far, stored as the `prospectiveCustomer` of the context. Replaces the stored shipping address, its country becomes the context country. `null` removes the prospective customer. Can not be combined with `countryId` or `countryStateId`.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/ProspectiveCustomerAddress"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "billingAddress": {
+                    "description": "Only without a logged in customer: a billing address that differs from the shipping address. `null` removes it.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/ProspectiveCustomerAddress"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "type": "object"
@@ -17521,7 +17450,7 @@
           },
           "400": {
             "$ref": "#/components/responses/400",
-            "description": "One of the submitted ids is not a string, or does not reference an entity that is available in the current sales channel."
+            "description": "One of the submitted ids is not a string, or does not reference an entity that is available in the current sales channel, an address is invalid, an address was sent for a logged in customer, or a shipping address was sent together with a country."
           },
           "401": {
             "$ref": "#/components/responses/401",
@@ -19269,6 +19198,9 @@
             }
           },
           {
+            "$ref": "#/components/parameters/CompressedCriteria"
+          },
+          {
             "$ref": "#/components/parameters/swLanguageId"
           },
           {
@@ -19451,7 +19383,7 @@
           "Product"
         ],
         "summary": "Render the EU legal guarantee notice",
-        "description": "This route renders the EU-harmonised legal guarantee notice SVG and the matching europa.eu \"Your Europe\" guarantees page link in the customer-facing language of the sales channel context.",
+        "description": "This route renders the EU-harmonised legal guarantee notice SVG, its text alternative as HTML and the matching europa.eu \"Your Europe\" guarantees page link in the customer-facing language of the sales channel context.",
         "operationId": "renderLegalGuaranteeNotice",
         "parameters": [
           {
@@ -19463,7 +19395,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Rendered legal guarantee notice SVG and link.",
+            "description": "Rendered legal guarantee notice SVG, text alternative and link.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19480,11 +19412,19 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "text": {
+                      "description": "Text alternative of the notice as HTML, in the language of the SVG.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
                     "svg",
-                    "link"
+                    "link",
+                    "text"
                   ]
                 }
               }
@@ -19533,6 +19473,15 @@
           },
           {
             "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "name": "toolsets",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated toolsets whose tools `tools/list` advertises from the first request of the connection, for example `store-api`. `all` selects every toolset, and unknown names are ignored. It is part of the URL the client connects to, so it applies to every request of the session. `shopware-toolsets-list` reports these toolsets as enabled.",
+            "schema": {
+              "type": "string"
+            }
           },
           {
             "$ref": "#/components/parameters/swContextSource"
@@ -20460,8 +20409,8 @@
           {
             "name": "ids[]",
             "in": "query",
-            "description": "Identifier (UUID) of the media entity to be fetched.",
-            "required": true,
+            "description": "Identifier (UUID) of the media entity to be fetched. Required unless it is sent inside `_criteria`.",
+            "required": false,
             "schema": {
               "type": "array",
               "items": {
@@ -20469,6 +20418,9 @@
                 "pattern": "^[0-9a-f]{32}$"
               }
             }
+          },
+          {
+            "$ref": "#/components/parameters/CompressedCriteria"
           },
           {
             "$ref": "#/components/parameters/swLanguageId"
@@ -21199,10 +21151,6 @@
                   },
                   {
                     "properties": {
-                      "checkPromotion": {
-                        "description": "Check if the payment method of the order is still changeable.",
-                        "type": "boolean"
-                      },
                       "filter": {
                         "type": "array",
                         "description": "Pass the deepLinkCode criteria filter to allow for guest user authentification. Not required, if a user (guest or not) is already logged in.",
@@ -21247,6 +21195,50 @@
                       }
                     },
                     "type": "object"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "checkPromotion": {
+                            "description": "Check if the payment method of the order is still changeable.",
+                            "type": "boolean",
+                            "enum": [
+                              false
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "required": [
+                          "checkPromotion",
+                          "associations"
+                        ],
+                        "properties": {
+                          "checkPromotion": {
+                            "description": "Check if the payment method of the order is still changeable. Requires the `lineItems` association, because promotions are read from the order line items.",
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
+                          "associations": {
+                            "type": "object",
+                            "required": [
+                              "lineItems"
+                            ],
+                            "properties": {
+                              "lineItems": {
+                                "$ref": "#/components/schemas/Criteria"
+                              }
+                            },
+                            "additionalProperties": {
+                              "$ref": "#/components/schemas/Criteria"
+                            }
+                          }
+                        }
+                      }
+                    ]
                   }
                 ]
               }
@@ -22064,6 +22056,9 @@
             }
           },
           {
+            "$ref": "#/components/parameters/CompressedCriteria"
+          },
+          {
             "$ref": "#/components/parameters/swLanguageId"
           },
           {
@@ -22712,6 +22707,220 @@
         ]
       }
     },
+    "/product/{productId}/documents": {
+      "post": {
+        "tags": [
+          "Product",
+          "Endpoints supporting Criteria "
+        ],
+        "summary": "Fetch the documents of a product",
+        "description": "Lists the documents of a product, such as manuals, datasheets or certificates, with their file in the requested language. A variant without documents of its own returns the documents of its parent product. For a product with variants, pass the product id of the `/product/{productId}` response, which is the resolved variant. Documents with a private file are left out.",
+        "operationId": "readProductDocuments",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "description": "Identifier of the product.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sw-include-search-info",
+            "in": "header",
+            "description": "Controls whether API search information is included in the response. Default is 1 (enabled), will be 0 (disabled) in the next major version.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ],
+              "default": "1"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Criteria"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Entity search result containing the product documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "properties": {
+                        "elements": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ProductDocument"
+                          }
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EntitySearchResult"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The `Criteria` sent with the request is invalid, e.g. an unknown filter field, sorting field or association."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "404": {
+            "$ref": "#/components/responses/404",
+            "description": "The product does not exist or is not visible in the sales channel."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Product",
+          "Endpoints supporting Criteria "
+        ],
+        "summary": "Fetch the documents of a product",
+        "description": "Lists the documents of a product, such as manuals, datasheets or certificates, with their file in the requested language. A variant without documents of its own returns the documents of its parent product. For a product with variants, pass the product id of the `/product/{productId}` response, which is the resolved variant. Documents with a private file are left out.",
+        "operationId": "readProductDocumentsGet",
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "description": "Identifier of the product.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/criteriaPage"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaLimit"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaTerm"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaFilter"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaIds"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaQuery"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaAssociations"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaPostFilter"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaSort"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaAggregations"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaFields"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaGrouping"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaTotalCountMode"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaIncludes"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaExcludes"
+          },
+          {
+            "$ref": "#/components/parameters/CompressedCriteria"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entity search result containing the product documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "properties": {
+                        "elements": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ProductDocument"
+                          }
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EntitySearchResult"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The `Criteria` sent with the request is invalid, e.g. an unknown filter field, sorting field or association."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "404": {
+            "$ref": "#/components/responses/404",
+            "description": "The product does not exist or is not visible in the sales channel."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
     "/product/{productId}/review": {
       "post": {
         "tags": [
@@ -22764,7 +22973,7 @@
                     "type": "string"
                   },
                   "points": {
-                    "description": "The review rating for the product. When it is omitted, the review is saved without a rating.",
+                    "description": "The review rating for the product, from 1 to 5. When it is omitted, the review is saved without a rating. From Shopware 6.8.0.0 on it is required.",
                     "type": "number",
                     "format": "double"
                   }
@@ -22972,8 +23181,8 @@
           {
             "name": "options[]",
             "in": "query",
-            "description": "The options parameter for the variant to find. Array of option IDs.",
-            "required": true,
+            "description": "The options parameter for the variant to find. Array of option IDs. Can also be sent inside `_criteria`.",
+            "required": false,
             "schema": {
               "type": "array",
               "items": {
@@ -22989,6 +23198,9 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/CompressedCriteria"
           },
           {
             "$ref": "#/components/parameters/swLanguageId"
@@ -23118,6 +23330,72 @@
           "401": {
             "$ref": "#/components/responses/401",
             "description": "The `sw-access-key` header is missing."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/sales-channel-file/{fileName}": {
+      "get": {
+        "tags": [
+          "Sitemap & Routes"
+        ],
+        "summary": "Fetch a sales channel file",
+        "description": "Returns the rendered content of a sales channel file that is enabled for the current sales channel, for example `llms.txt`, `AGENTS.md` or `.well-known/ai-catalog.json`. Headless frontends can serve the response under the same public path.",
+        "operationId": "readSalesChannelFile",
+        "parameters": [
+          {
+            "name": "fileName",
+            "in": "path",
+            "description": "Public path of the file, for example `llms.txt` or `.well-known/ai-catalog.json`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rendered file content, with the content type of the file.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The file name is not a valid sales channel file path."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "404": {
+            "$ref": "#/components/responses/404",
+            "description": "The file does not exist or is not enabled for the sales channel."
           }
         },
         "security": [
@@ -23520,8 +23798,8 @@
           {
             "name": "search",
             "in": "query",
-            "description": "Using the search parameter, the server performs a text search on all records based on their data model and weighting as defined in the entity definition using the SearchRanking flag.",
-            "required": true,
+            "description": "Using the search parameter, the server performs a text search on all records based on their data model and weighting as defined in the entity definition using the SearchRanking flag. Required unless it is sent inside `_criteria`.",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -23667,6 +23945,9 @@
           },
           {
             "$ref": "#/components/parameters/onlyAggregations"
+          },
+          {
+            "$ref": "#/components/parameters/CompressedCriteria"
           },
           {
             "$ref": "#/components/parameters/swLanguageId"
@@ -23968,6 +24249,9 @@
           },
           {
             "$ref": "#/components/parameters/onlyAggregations"
+          },
+          {
+            "$ref": "#/components/parameters/CompressedCriteria"
           },
           {
             "$ref": "#/components/parameters/swLanguageId"
@@ -24659,6 +24943,7 @@
                         "hideCloseoutProductsWhenOutOfStock",
                         "showVariantOptionInSearchSuggestionResult",
                         "findBestVariant",
+                        "ignoreMainVariantOnPriceSorting",
                         "autoplayVideoInListing",
                         "beforeListPriceSnippetKey",
                         "afterListPriceSnippetKey"
@@ -24703,6 +24988,10 @@
                         "findBestVariant": {
                           "type": "boolean",
                           "description": "Whether the best matching variant is previewed in search results"
+                        },
+                        "ignoreMainVariantOnPriceSorting": {
+                          "type": "boolean",
+                          "description": "Whether price sorted listings display the variant which determines the position instead of the configured main variant or main product"
                         },
                         "autoplayVideoInListing": {
                           "type": "boolean",
