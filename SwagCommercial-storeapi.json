@@ -234,6 +234,11 @@
             "type": "string",
             "description": "Required by the preview and download routes of the document."
           },
+          "customerVisible": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Always true here: an order document that was not sent, or is not shown in the customer account, is left out of every Store API response."
+          },
           "value": {
             "type": [
               "number",
@@ -1445,12 +1450,17 @@
             "pattern": "^[0-9a-f]{32}$"
           },
           "firstName": {
-            "description": "First name of the customer.",
+            "description": "First name of the customer. Empty for a commercial account without a contact person, use `displayName` for rendering.",
             "type": "string"
           },
           "lastName": {
-            "description": "Last name of the customer.",
+            "description": "Last name of the customer. Empty for a commercial account without a contact person, use `displayName` for rendering.",
             "type": "string"
+          },
+          "displayName": {
+            "description": "The name to render for this customer: the contact person, or the company when a commercial account has none.",
+            "type": "string",
+            "readOnly": true
           },
           "email": {
             "description": "Email ID of the customer.",
@@ -1632,6 +1642,7 @@
           "customerNumber",
           "firstName",
           "lastName",
+          "displayName",
           "email"
         ],
         "oneOf": [
@@ -2138,6 +2149,7 @@
                 "type": "object"
               },
               "returns": {
+                "description": "Returns of the order.",
                 "properties": {
                   "links": {
                     "type": "object",
@@ -2293,6 +2305,9 @@
                   }
                 },
                 "type": "object"
+              },
+              "swagOrderReturnability": {
+                "$ref": "#/components/schemas/SwagOrderReturnability"
               }
             },
             "type": "object"
@@ -2594,6 +2609,7 @@
           "extensions": {
             "properties": {
               "returns": {
+                "description": "Return line items that return this order line item.",
                 "properties": {
                   "links": {
                     "type": "object",
@@ -2625,10 +2641,12 @@
                 "type": "object"
               },
               "stateId": {
+                "description": "Identifier of the return state of the order line item.",
                 "type": "string",
                 "pattern": "^[0-9a-f]{32}$"
               },
               "state": {
+                "description": "Return state of the order line item.",
                 "properties": {
                   "links": {
                     "type": "object",
@@ -3293,6 +3311,14 @@
             "type": "string",
             "pattern": "^[0-9a-f]{32}$"
           },
+          "guaranteeTermsMediaId": {
+            "description": "Unique identity of the document with the producer commercial durability guarantee terms.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{32}$"
+          },
           "productNumber": {
             "description": "Unique number assigned to individual products. Define rules for automatic assignment of every product creation as per your number range.",
             "type": "string"
@@ -3334,6 +3360,28 @@
           "manufacturerNumber": {
             "description": "Unique number that describes the manufacturer.",
             "type": "string"
+          },
+          "guaranteeMonths": {
+            "description": "Commercial durability guarantee duration in months.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "guaranteeConfirmed": {
+            "description": "Merchant confirmation that the producer commercial durability guarantee information is accurate and has been made available.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "guaranteeTermsUrl": {
+            "description": "URL of the producer commercial durability guarantee terms.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "ean": {
             "description": "Indicates EAN of the product.",
@@ -3670,6 +3718,17 @@
             "$ref": "#/components/schemas/Media",
             "description": "Open Graph image for social media sharing"
           },
+          "guaranteeTermsMedia": {
+            "description": "Document with the producer commercial durability guarantee terms",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Media"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "cmsPage": {
             "$ref": "#/components/schemas/CmsPage",
             "description": "Custom CMS page layout for the product detail page"
@@ -3683,6 +3742,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProductMedia"
+            }
+          },
+          "documents": {
+            "description": "Documents of the product per language, such as manuals, datasheets or certificates",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductDocument"
             }
           },
           "crossSellings": {
@@ -3799,13 +3865,20 @@
           "taxId",
           "productNumber",
           "stock",
-          "name"
+          "name",
+          "guaranteeMonths",
+          "guaranteeConfirmed",
+          "guaranteeTermsMediaId",
+          "guaranteeTermsUrl"
         ]
       },
       "Quote": {
         "properties": {
           "extensions": {
             "properties": {
+              "unreadCounts": {
+                "type": "object"
+              },
               "organizationId": {
                 "type": "string",
                 "pattern": "^[0-9a-f]{32}$"
@@ -5676,6 +5749,149 @@
           "removedPromotions"
         ]
       },
+      "CustomerAddressUpdateBody": {
+        "properties": {
+          "organization": {
+            "description": "Links the address to an organization unit and sets how it is used there. Only has an effect for B2B customers with organization units, otherwise it is ignored. Employees can only use their active organization unit and can only change addresses of their organization unit. When creating, the address is only linked if `type` is not empty. When updating, the links are only changed if `type` is sent: the address is linked for each listed type and unlinked for each type left out.",
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "description": "ID of the organization unit.",
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "type": {
+                "description": "Roles of the address in the organization unit. Other values are ignored.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "billing",
+                    "shipping"
+                  ]
+                }
+              }
+            }
+          },
+          "countryId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "countryStateId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "salutationId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "firstName": {
+            "description": "Required, unless the address belongs to a commercial account in a shop that turned `nameFieldsRequiredForCompanyAccounts` off. A new address needs the company instead then, and an update that omits the name keeps the stored value.",
+            "type": "string"
+          },
+          "lastName": {
+            "description": "Required, unless the address belongs to a commercial account in a shop that turned `nameFieldsRequiredForCompanyAccounts` off. A new address needs the company instead then, and an update that omits the name keeps the stored value.",
+            "type": "string"
+          },
+          "zipcode": {
+            "description": "Postal code. Every country on a default installation has `postalCodeRequired` enabled. For a country without it, an empty value is accepted.",
+            "type": "string",
+            "maxLength": 50
+          },
+          "city": {
+            "type": "string"
+          },
+          "accountType": {
+            "description": "Type of the account the address belongs to, `private` or `business`. A `business` address requires `company`, which is only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled. The value is not stored on the address. During registration the billing address follows the top-level `accountType` instead, and the shipping address keeps its own.",
+            "type": "string",
+            "enum": [
+              "private",
+              "business"
+            ]
+          },
+          "company": {
+            "description": "Company of the address. Required when `accountType` is `business`, and when a new address omits the contact person. An update that omits the company keeps the stored value only when the names are optional, see `firstName`. Otherwise it is stored as `null`.",
+            "type": "string"
+          },
+          "street": {
+            "type": "string"
+          },
+          "department": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "description": "Phone number. Required when the `core.loginRegistration.showPhoneNumberField` and `core.loginRegistration.phoneNumberFieldRequired` settings are both enabled. Both are off by default.",
+            "type": "string"
+          },
+          "additionalAddressLine1": {
+            "description": "Required when the `core.loginRegistration.showAdditionalAddressField1` and `core.loginRegistration.additionalAddressField1Required` settings are both enabled. Both are off by default.",
+            "type": "string"
+          },
+          "additionalAddressLine2": {
+            "description": "Required when the `core.loginRegistration.showAdditionalAddressField2` and `core.loginRegistration.additionalAddressField2Required` settings are both enabled. Both are off by default.",
+            "type": "string"
+          },
+          "customFields": {
+            "type": "object"
+          },
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "countryState": {
+            "$ref": "#/components/schemas/CountryState"
+          },
+          "salutation": {
+            "$ref": "#/components/schemas/Salutation"
+          }
+        },
+        "description": "Added since version: 6.7.18.0",
+        "required": [
+          "countryId",
+          "zipcode",
+          "city",
+          "street"
+        ],
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "properties": {
+                  "accountType": {
+                    "type": "string",
+                    "enum": [
+                      "private"
+                    ]
+                  }
+                }
+              },
+              {
+                "required": [
+                  "accountType",
+                  "company"
+                ],
+                "properties": {
+                  "accountType": {
+                    "type": "string",
+                    "enum": [
+                      "business"
+                    ]
+                  },
+                  "company": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "type": "object"
+      },
       "QuoteComment": {
         "required": [
           "id",
@@ -5761,6 +5977,7 @@
         "required": [
           "id",
           "quoteId",
+          "identifier",
           "shippingMethodId",
           "shippingDateEarliest",
           "shippingDateLatest"
@@ -5781,6 +5998,17 @@
           "quoteVersionId": {
             "type": "string",
             "pattern": "^[0-9a-f]{32}$"
+          },
+          "identifier": {
+            "description": "Unique identity of the delivery in the cart the quote was created from. `null` for quote deliveries that did not come from a cart delivery, such as those of older quotes, or those written through the Admin API without one.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shippingMethodId": {
             "type": "string",
@@ -6498,6 +6726,7 @@
         "required": [
           "id",
           "quoteId",
+          "identifier",
           "paymentMethodId",
           "amount"
         ],
@@ -6517,6 +6746,17 @@
           "quoteVersionId": {
             "type": "string",
             "pattern": "^[0-9a-f]{32}$"
+          },
+          "identifier": {
+            "description": "Unique identity of the transaction in the cart the quote was created from. `null` for quote transactions that did not come from a cart transaction, such as those of older quotes, or those written through the Admin API without one.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "paymentMethodId": {
             "type": "string",
@@ -6603,6 +6843,30 @@
           },
           "paymentMethod": {
             "$ref": "#/components/schemas/PaymentMethod"
+          }
+        },
+        "type": "object"
+      },
+      "QuoteUnreadCounts": {
+        "description": "Ids of the quote and quote line item history entries that the shop created and the customer has not seen yet. Despite the name, contains ids, not counts; empty lists mean nothing is unread",
+        "required": [
+          "unreadHistoryIds",
+          "unreadLineItemHistoryIds"
+        ],
+        "properties": {
+          "unreadHistoryIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          "unreadLineItemHistoryIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
           }
         },
         "type": "object"
@@ -7503,6 +7767,9 @@
             "format": "date-time",
             "readOnly": true
           },
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          },
           "state": {
             "$ref": "#/components/schemas/StateMachineState"
           },
@@ -7522,6 +7789,7 @@
           "orderLineItemId",
           "reasonId",
           "quantity",
+          "price",
           "stateId"
         ],
         "properties": {
@@ -7557,6 +7825,63 @@
             "type": "integer",
             "format": "int64"
           },
+          "price": {
+            "required": [
+              "unitPrice",
+              "totalPrice",
+              "quantity"
+            ],
+            "properties": {
+              "unitPrice": {
+                "type": "number",
+                "format": "float"
+              },
+              "totalPrice": {
+                "type": "number",
+                "format": "float"
+              },
+              "quantity": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "calculatedTaxes": {
+                "type": "object"
+              },
+              "taxRules": {
+                "type": "object"
+              },
+              "referencePrice": {
+                "type": "object"
+              },
+              "listPrice": {
+                "properties": {
+                  "price": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "discount": {
+                    "type": "number",
+                    "format": "float"
+                  },
+                  "percentage": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "type": "object"
+              },
+              "regulationPrice": {
+                "properties": {
+                  "price": {
+                    "type": "number",
+                    "format": "float"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
           "refundAmount": {
             "type": "number",
             "format": "float"
@@ -7587,6 +7912,9 @@
           },
           "state": {
             "$ref": "#/components/schemas/StateMachineState"
+          },
+          "lineItem": {
+            "$ref": "#/components/schemas/OrderLineItem"
           }
         },
         "type": "object"
@@ -7603,6 +7931,17 @@
           },
           "reasonKey": {
             "type": "string"
+          },
+          "salesChannelId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "active": {
+            "type": "boolean"
           },
           "content": {
             "type": "string"
@@ -7622,6 +7961,82 @@
           }
         },
         "type": "object"
+      },
+      "SwagOrderReturnability": {
+        "description": "Whether the customer can request a return for the order. Only present when the order was loaded with `checkReturnability`, a customer is logged in and self-service returns are enabled for the sales channel.",
+        "type": "object",
+        "required": [
+          "returnable",
+          "lineItemReturnability",
+          "apiAlias"
+        ],
+        "properties": {
+          "returnable": {
+            "description": "Whether the eligibility rule of the order's sales channel matches the order.",
+            "type": "boolean"
+          },
+          "lineItemReturnability": {
+            "description": "Returnability of the order's line items, keyed by order line item ID.",
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SwagLineItemReturnability"
+            }
+          },
+          "apiAlias": {
+            "type": "string",
+            "enum": [
+              "swag_order_returnability"
+            ]
+          }
+        }
+      },
+      "SwagLineItemReturnability": {
+        "description": "Whether an order line item can be returned, and if not, why.",
+        "type": "object",
+        "required": [
+          "returnable",
+          "remainingQuantity",
+          "apiAlias"
+        ],
+        "properties": {
+          "returnable": {
+            "type": "boolean"
+          },
+          "remainingQuantity": {
+            "description": "Quantity that can still be returned. Always 0 when the line item is not returnable.",
+            "type": "integer"
+          },
+          "cause": {
+            "description": "Why the line item is not returnable. Null when it is returnable.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "notEligible",
+              "notShipped",
+              "excluded",
+              "alreadyRequested",
+              "alreadyReturned",
+              "cancelled",
+              "declined",
+              null
+            ]
+          },
+          "causeMessage": {
+            "description": "The merchant's own wording for the cause, if one is configured.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "apiAlias": {
+            "type": "string",
+            "enum": [
+              "swag_line_item_returnability"
+            ]
+          }
+        }
       },
       "SubscriptionAddress": {
         "required": [
@@ -10183,7 +10598,10 @@
                 "format": "float"
               }
             },
-            "type": "object"
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "companyTax": {
             "required": [
@@ -10203,7 +10621,10 @@
                 "format": "float"
               }
             },
-            "type": "object"
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "postalCodeRequired": {
             "description": "The postal code is made mandatory specification in the address, when boolean value is `true`.",
@@ -10222,7 +10643,10 @@
             "type": "string"
           },
           "addressFormat": {
-            "type": "object"
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "defaultPostalCodePattern": {
             "description": "Default pattern of postal or zip code.",
@@ -10962,121 +11386,27 @@
       },
       "CustomerAddressBody": {
         "description": "Added since version: 6.0.0.0",
-        "required": [
-          "countryId",
-          "firstName",
-          "lastName",
-          "zipcode",
-          "city",
-          "street"
-        ],
-        "properties": {
-          "countryId": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{32}$"
-          },
-          "countryStateId": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{32}$"
-          },
-          "salutationId": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{32}$"
-          },
-          "firstName": {
-            "type": "string"
-          },
-          "lastName": {
-            "type": "string"
-          },
-          "zipcode": {
-            "description": "Postal code. Every country on a default installation has `postalCodeRequired` enabled. For a country without it, an empty value is accepted.",
-            "type": "string",
-            "maxLength": 50
-          },
-          "city": {
-            "type": "string"
-          },
-          "accountType": {
-            "description": "Type of the account the address belongs to, `private` or `business`. A `business` address requires `company`, which is only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled. The value is not stored on the address. During registration the billing address follows the top-level `accountType` instead, and the shipping address keeps its own.",
-            "type": "string",
-            "enum": [
-              "private",
-              "business"
-            ]
-          },
-          "company": {
-            "description": "Company of the address. Required when `accountType` is `business`.",
-            "type": "string"
-          },
-          "street": {
-            "type": "string"
-          },
-          "department": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "phoneNumber": {
-            "description": "Phone number. Required when the `core.loginRegistration.showPhoneNumberField` and `core.loginRegistration.phoneNumberFieldRequired` settings are both enabled. Both are off by default.",
-            "type": "string"
-          },
-          "additionalAddressLine1": {
-            "description": "Required when the `core.loginRegistration.showAdditionalAddressField1` and `core.loginRegistration.additionalAddressField1Required` settings are both enabled. Both are off by default.",
-            "type": "string"
-          },
-          "additionalAddressLine2": {
-            "description": "Required when the `core.loginRegistration.showAdditionalAddressField2` and `core.loginRegistration.additionalAddressField2Required` settings are both enabled. Both are off by default.",
-            "type": "string"
-          },
-          "customFields": {
-            "type": "object"
-          },
-          "country": {
-            "$ref": "#/components/schemas/Country"
-          },
-          "countryState": {
-            "$ref": "#/components/schemas/CountryState"
-          },
-          "salutation": {
-            "$ref": "#/components/schemas/Salutation"
-          }
-        },
         "allOf": [
           {
+            "$ref": "#/components/schemas/CustomerAddressUpdateBody"
+          },
+          {
+            "description": "A new address needs a contact person or a company.",
             "anyOf": [
               {
-                "properties": {
-                  "accountType": {
-                    "type": "string",
-                    "enum": [
-                      "private"
-                    ]
-                  }
-                }
+                "required": [
+                  "firstName",
+                  "lastName"
+                ]
               },
               {
                 "required": [
-                  "accountType",
                   "company"
-                ],
-                "properties": {
-                  "accountType": {
-                    "type": "string",
-                    "enum": [
-                      "business"
-                    ]
-                  },
-                  "company": {
-                    "type": "string"
-                  }
-                }
+                ]
               }
             ]
           }
-        ],
-        "type": "object"
+        ]
       },
       "CustomerAddressRead": {
         "type": "object",
@@ -11264,7 +11594,8 @@
           "documentTypeId",
           "orderId",
           "config",
-          "deepLinkCode"
+          "deepLinkCode",
+          "typeName"
         ],
         "properties": {
           "id": {
@@ -11274,6 +11605,32 @@
           "documentTypeId": {
             "type": "string",
             "pattern": "^[0-9a-f]{32}$"
+          },
+          "typeName": {
+            "description": "Technical name of the document type. The listed values are the types Shopware ships; plugins and apps add their own.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "invoice",
+                  "delivery_note",
+                  "credit_note",
+                  "storno",
+                  "zugferd_invoice",
+                  "zugferd_embedded_invoice",
+                  "zugferd_credit_note",
+                  "zugferd_embedded_credit_note",
+                  "zugferd_cancellation_invoice",
+                  "zugferd_embedded_cancellation_invoice"
+                ]
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "referencedDocumentId": {
             "type": "string",
@@ -12076,7 +12433,8 @@
           "id",
           "email",
           "firstName",
-          "lastName"
+          "lastName",
+          "displayName"
         ],
         "properties": {
           "id": {
@@ -12097,16 +12455,21 @@
             "pattern": "^[0-9a-f]{32}$"
           },
           "firstName": {
-            "description": "First name of the customer.",
+            "description": "First name of the customer. Empty for a commercial account without a contact person, use `displayName` for rendering.",
             "type": "string"
           },
           "lastName": {
-            "description": "Last name of the customer.",
+            "description": "Last name of the customer. Empty for a commercial account without a contact person, use `displayName` for rendering.",
             "type": "string"
           },
           "company": {
             "description": "Name of the company.",
             "type": "string"
+          },
+          "displayName": {
+            "description": "The name to render for this order customer: the contact person, or the company when there is none.",
+            "type": "string",
+            "readOnly": true
           },
           "title": {
             "description": "Title name given to the customer like Dr, prof. etc.",
@@ -14758,7 +15121,10 @@
           },
           "hreflangActive": {
             "description": "When set to true, the sales channel pages are available in different languages.",
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "maintenance": {
             "description": "When `true`, it indicates that the sales channel is undergoing maintenance, and shopping is temporarily unavailable during this period.",
@@ -15064,7 +15430,8 @@
           "salesChannelId",
           "languageId",
           "currencyId",
-          "snippetSetId"
+          "snippetSetId",
+          "isExternalStorefront"
         ],
         "properties": {
           "id": {
@@ -15100,6 +15467,10 @@
           },
           "hreflangUseOnlyLocale": {
             "description": "This is used to toggle the language configurations, say between DE and DE-DE for instance.",
+            "type": "boolean"
+          },
+          "isExternalStorefront": {
+            "description": "Whether the domain points to an external (headless) storefront.",
             "type": "boolean"
           },
           "customFields": {
@@ -16321,6 +16692,26 @@
         "schema": {
           "type": "string",
           "const": "session"
+        }
+      },
+      "swSubscriptionPlan": {
+        "name": "sw-subscription-plan",
+        "in": "header",
+        "description": "ID of the subscription plan the subscription cart and context are built for. The request fails when the header is missing or when no plan with this id exists.",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
+      "swSubscriptionInterval": {
+        "name": "sw-subscription-interval",
+        "in": "header",
+        "description": "ID of the subscription interval the subscription cart and context are built for. It has to be an interval of the plan given in `sw-subscription-plan`. The request fails when the header is missing or when the plan has no interval with this id.",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
         }
       },
       "criteriaPage": {
@@ -18012,7 +18403,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Budget statistics for checkout",
+            "description": "Budget statistics for checkout. amount, usedAmount and factor are only returned when the budget is configured to show the remaining amount.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18094,7 +18485,7 @@
           }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
@@ -18112,7 +18503,7 @@
         },
         "responses": {
           "200": {
-            "description": "Budget statistics for checkout",
+            "description": "Budget statistics for checkout. amount, usedAmount and factor are only returned when the budget is configured to show the remaining amount.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18160,6 +18551,397 @@
           },
           "404": {
             "description": "Budget not found"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/checkout/budget-pending-order/{budgetId}": {
+      "post": {
+        "tags": [
+          "B2B Budget Management"
+        ],
+        "summary": "Request a budget order approval",
+        "description": "This route is used to send the current cart, or a quote, to the order approval of a budget instead of ordering it. It creates a pending order that is assigned to the budget and clears the cart. The budget must be available to the employee's organization and must allow approval.",
+        "operationId": "requestBudgetPendingOrder",
+        "parameters": [
+          {
+            "name": "budgetId",
+            "in": "path",
+            "description": "ID of the budget the pending order is assigned to",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quoteId": {
+                    "description": "Quote to create the pending order from. When omitted, the current cart is used. The quote must be in the replied state and must not already have an open pending order.",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The newly created pending order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/B2bComponentsPendingOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/subscription/checkout/budget-pending-order/{budgetId}/{subscriptionToken}": {
+      "post": {
+        "tags": [
+          "B2B Budget Management"
+        ],
+        "summary": "Request a budget order approval for a subscription cart",
+        "description": "This route is used to send the current cart, or a quote, to the order approval of a budget instead of ordering it. It creates a pending order that is assigned to the budget and clears the cart. The budget must be available to the employee's organization and must allow approval. The request needs the sw-subscription-plan and sw-subscription-interval headers; the cart of that subscription plan and interval is used.",
+        "operationId": "requestSubscriptionBudgetPendingOrder",
+        "parameters": [
+          {
+            "name": "budgetId",
+            "in": "path",
+            "description": "ID of the budget the pending order is assigned to",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "name": "subscriptionToken",
+            "in": "path",
+            "description": "Token of the subscription cart: an MD5 hash built from the sw-context-token, the subscription interval ID and the subscription plan ID. The subscription context itself is resolved from the sw-subscription-plan and sw-subscription-interval headers.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quoteId": {
+                    "description": "Quote to create the pending order from. When omitted, the current cart is used. The quote must be in the replied state and must not already have an open pending order.",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The newly created pending order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/B2bComponentsPendingOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/subscription/checkout/budget/{budgetId}/statistic/{subscriptionToken}": {
+      "get": {
+        "tags": [
+          "B2B Budget Management"
+        ],
+        "summary": "Get budget statistics for a subscription checkout",
+        "description": "This route is used to get the budget statistics for the current employee during checkout of a subscription cart. It is the subscription variant of the checkout budget statistic route. The request needs the sw-subscription-plan and sw-subscription-interval headers; the cart of that subscription plan and interval is used.",
+        "operationId": "getSubscriptionCheckoutBudgetStatistic",
+        "parameters": [
+          {
+            "name": "budgetId",
+            "in": "path",
+            "description": "ID of the budget to get statistics for",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "name": "subscriptionToken",
+            "in": "path",
+            "description": "Token of the subscription cart: an MD5 hash built from the sw-context-token, the subscription interval ID and the subscription plan ID. The subscription context itself is resolved from the sw-subscription-plan and sw-subscription-interval headers.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "name": "quoteId",
+            "in": "query",
+            "description": "Quote to calculate the statistics for. When omitted, the current cart total is used.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Budget statistics for the cart or quote. amount, usedAmount and factor are only returned when the budget is configured to show the remaining amount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "allowApproval": {
+                          "description": "Whether the budget allows requesting an order approval",
+                          "type": "boolean"
+                        },
+                        "isExceeded": {
+                          "description": "Whether the cart or quote total exceeds the remaining budget",
+                          "type": "boolean"
+                        },
+                        "amount": {
+                          "description": "Budget total amount",
+                          "type": "number",
+                          "format": "float"
+                        },
+                        "usedAmount": {
+                          "description": "Budget amount that is already used",
+                          "type": "number",
+                          "format": "float"
+                        },
+                        "factor": {
+                          "description": "Currency factor of the budget",
+                          "type": "number",
+                          "format": "float"
+                        }
+                      },
+                      "required": [
+                        "allowApproval",
+                        "isExceeded"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "B2B Budget Management"
+        ],
+        "summary": "Get budget statistics for a subscription checkout",
+        "description": "This route is used to get the budget statistics for the current employee during checkout of a subscription cart. It is the subscription variant of the checkout budget statistic route. The request needs the sw-subscription-plan and sw-subscription-interval headers; the cart of that subscription plan and interval is used.",
+        "operationId": "getSubscriptionCheckoutBudgetStatisticPost",
+        "parameters": [
+          {
+            "name": "budgetId",
+            "in": "path",
+            "description": "ID of the budget to get statistics for",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "name": "subscriptionToken",
+            "in": "path",
+            "description": "Token of the subscription cart: an MD5 hash built from the sw-context-token, the subscription interval ID and the subscription plan ID. The subscription context itself is resolved from the sw-subscription-plan and sw-subscription-interval headers.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quoteId": {
+                    "description": "Quote to calculate the statistics for. When omitted, the current cart total is used.",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Budget statistics for the cart or quote. amount, usedAmount and factor are only returned when the budget is configured to show the remaining amount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "allowApproval": {
+                          "description": "Whether the budget allows requesting an order approval",
+                          "type": "boolean"
+                        },
+                        "isExceeded": {
+                          "description": "Whether the cart or quote total exceeds the remaining budget",
+                          "type": "boolean"
+                        },
+                        "amount": {
+                          "description": "Budget total amount",
+                          "type": "number",
+                          "format": "float"
+                        },
+                        "usedAmount": {
+                          "description": "Budget amount that is already used",
+                          "type": "number",
+                          "format": "float"
+                        },
+                        "factor": {
+                          "description": "Currency factor of the budget",
+                          "type": "number",
+                          "format": "float"
+                        }
+                      },
+                      "required": [
+                        "allowApproval",
+                        "isExceeded"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
           }
         },
         "security": [
@@ -21203,6 +21985,114 @@
         ]
       }
     },
+    "/employee/activate/{id}": {
+      "patch": {
+        "tags": [
+          "B2B Employee Management"
+        ],
+        "summary": "Activate an employee",
+        "description": "Sets the status of the employee and of its account to `active`, so the employee can log in again. Requires a logged-in business partner or an employee with the permission to edit employees. Responds with 404 if the employee does not belong to the business partner, is not a primary membership or was detached.",
+        "operationId": "activateEmployee",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identifier of the employee to activate. Must be the primary membership of an employee of the logged-in business partner.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Employee entity with the new status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/B2bEmployee"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/employee/deactivate/{id}": {
+      "patch": {
+        "tags": [
+          "B2B Employee Management"
+        ],
+        "summary": "Deactivate an employee",
+        "description": "Sets the status of the employee and of its account to `inactive`, which blocks the login of the employee. Requires a logged-in business partner or an employee with the permission to edit employees. Responds with 404 if the employee does not belong to the business partner, is not a primary membership or was detached.",
+        "operationId": "deactivateEmployee",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identifier of the employee to deactivate. Must be the primary membership of an employee of the logged-in business partner.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Employee entity with the new status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/B2bEmployee"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
     "/employee/reinvite/{id}": {
       "post": {
         "tags": [
@@ -21453,6 +22343,10 @@
                             },
                             "canViewAllSubscriptions": {
                               "type": "boolean"
+                            },
+                            "canManageReturns": {
+                              "description": "Whether return management is licensed and the current account can access returns. B2B employees require the return.manage permission.",
+                              "type": "boolean"
                             }
                           },
                           "additionalProperties": {
@@ -21532,6 +22426,145 @@
           },
           {
             "$ref": "#/components/parameters/swContextSource"
+          }
+        ]
+      }
+    },
+    "/account/business-partner/employee/confirm/password": {
+      "post": {
+        "tags": [
+          "B2B Employee Management"
+        ],
+        "summary": "Set the password of an invited employee",
+        "description": "Sets the password of an employee account using the recovery hash from the invitation or password recovery mail. The hash is valid for two hours. On success the account becomes `active` and the hash is invalidated. The password must be at least as long as configured in `b2b.employee.passwordMinLength` (default 8).",
+        "operationId": "confirmEmployeePassword",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "hash",
+                  "newPassword",
+                  "newPasswordConfirm"
+                ],
+                "properties": {
+                  "hash": {
+                    "description": "Recovery hash from the link in the invitation or recovery mail.",
+                    "type": "string"
+                  },
+                  "newPassword": {
+                    "description": "The new password.",
+                    "type": "string"
+                  },
+                  "newPasswordConfirm": {
+                    "description": "Repetition of the new password, must be identical to `newPassword`.",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The password was set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "410": {
+            "description": "The hash is unknown, expired, or belongs to an account that is neither invited nor active."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/account/is-employee-recovery-expired": {
+      "post": {
+        "tags": [
+          "B2B Employee Management"
+        ],
+        "summary": "Check if an employee recovery hash has expired",
+        "description": "Tells whether the recovery hash of an invitation or recovery mail is older than two hours. If it is expired and the employee is still in the status `invitation_sent`, the status changes to `invitation_expired`.",
+        "operationId": "isEmployeeRecoveryExpired",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "hash"
+                ],
+                "properties": {
+                  "hash": {
+                    "description": "Recovery hash from the link in the invitation or recovery mail.",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the hash has expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "isExpired"
+                  ],
+                  "properties": {
+                    "isExpired": {
+                      "description": "`true` if the hash is older than two hours.",
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "410": {
+            "description": "No employee account has this hash."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
           }
         ]
       }
@@ -22633,6 +23666,227 @@
             "ApiKey": []
           }
         ]
+      },
+      "delete": {
+        "tags": [
+          "B2B Order Approval"
+        ],
+        "summary": "Delete an approval rule by id",
+        "description": "This route is used to delete an approval rule of the current business partner by id. The rule is permanently removed. The employee needs the permission to delete approval rules.",
+        "operationId": "deleteApprovalRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identifier of the approval rule to be deleted",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The approval rule was deleted"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "description": "No approval rule with this id exists for the current business partner"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/pending-order": {
+      "post": {
+        "tags": [
+          "B2B Order Approval"
+        ],
+        "summary": "List pending orders",
+        "description": "Lists pending orders available to the authenticated customer and employee in the current sales channel",
+        "operationId": "listPendingOrders",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Criteria"
+                  },
+                  {
+                    "properties": {
+                      "onlyForApproval": {
+                        "description": "List only pending orders the authenticated employee can approve or decline. Business partners and employees allowed to read all pending orders still receive all pending orders of the company.",
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Entity search result containing pending orders",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "elements": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/B2bComponentsPendingOrder"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/EntitySearchResult"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "B2B Order Approval"
+        ],
+        "summary": "List pending orders",
+        "description": "Lists pending orders available to the authenticated customer and employee in the current sales channel",
+        "operationId": "listPendingOrdersGet",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/criteriaPage"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaLimit"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaTerm"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaFilter"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaIds"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaQuery"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaAssociations"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaPostFilter"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaSort"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaAggregations"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaFields"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaGrouping"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaTotalCountMode"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaIncludes"
+          },
+          {
+            "$ref": "#/components/parameters/criteriaExcludes"
+          },
+          {
+            "$ref": "#/components/parameters/CompressedCriteria"
+          },
+          {
+            "name": "onlyForApproval",
+            "in": "query",
+            "description": "List only pending orders the authenticated employee can approve or decline. Business partners and employees allowed to read all pending orders still receive all pending orders of the company.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entity search result containing pending orders",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "elements": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/B2bComponentsPendingOrder"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/EntitySearchResult"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
       }
     },
     "/pending-orders/request": {
@@ -22916,6 +24170,158 @@
           },
           "400": {
             "$ref": "#/components/responses/400"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/pending-order/{id}/delete": {
+      "delete": {
+        "tags": [
+          "B2B Order Approval"
+        ],
+        "summary": "Delete a declined pending order",
+        "description": "This route is used to delete a declined pending order. Pending orders in any other state cannot be deleted. The caller needs access to the pending order within the organization.",
+        "operationId": "deletePendingOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identifier of the declined pending order to be deleted",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The pending order was deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/pending-orders/request/order/{orderId}": {
+      "post": {
+        "tags": [
+          "B2B Order Approval"
+        ],
+        "summary": "Request order approval for an existing order",
+        "description": "This route is used to create a pending order from an order that already exists, so that it goes through the order approval. The request fails when no approval rule applies to the order. The current cart of the customer is cleared afterwards.",
+        "operationId": "requestOrderApprovalFromOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "description": "Identifier of the order the pending order is created from",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The newly created pending order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/B2bComponentsPendingOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/pending-orders/request/quote/{id}": {
+      "post": {
+        "tags": [
+          "B2B Order Approval"
+        ],
+        "summary": "Request order approval for a quote",
+        "description": "This route is used to create a pending order from a quote, so that it goes through the order approval. The quote must be in the replied state and must not already have an open pending order. The request fails when no approval rule applies, or when quote management is not available. The current cart of the customer is cleared afterwards.",
+        "operationId": "requestOrderApprovalFromQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identifier of the quote the pending order is created from",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The newly created pending order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/B2bComponentsPendingOrder"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
           }
         },
         "security": [
@@ -23967,6 +25373,389 @@
         ]
       }
     },
+    "/quick-order/load-file": {
+      "post": {
+        "tags": [
+          "B2B Quick Order"
+        ],
+        "summary": "Load products from a CSV file",
+        "description": "Reads an uploaded CSV file with product numbers and quantities and returns the matching products. The file must have the extension csv, may be up to 100 MB and needs a header line with the columns product_number and quantity. The delimiter ; , or | is detected from the header line. Rows without product number or with quantity 0 are skipped, quantities of repeated product numbers are summed. Product numbers without a matching product are returned in errorProducts. Requires a customer for whom the Quick Order feature is enabled.",
+        "operationId": "loadQuickOrderFile",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "description": "CSV file with the columns product_number and quantity",
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching products and unknown product numbers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "products",
+                    "errorProducts"
+                  ],
+                  "properties": {
+                    "products": {
+                      "description": "Products found for the product numbers in the file",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                          },
+                          "productNumber": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "variation": {
+                            "description": "Selected variant options.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "group": {
+                                  "type": "string"
+                                },
+                                "option": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "minPurchase": {
+                            "type": "integer"
+                          },
+                          "maxPurchase": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "purchaseSteps": {
+                            "type": "integer"
+                          },
+                          "calculatedMaxPurchase": {
+                            "type": "integer"
+                          },
+                          "stock": {
+                            "type": "integer"
+                          },
+                          "quantity": {
+                            "description": "Quantity requested in the file. Quantities of repeated product numbers are summed.",
+                            "type": "integer"
+                          },
+                          "childCount": {
+                            "description": "Number of variants of the product.",
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "errorProducts": {
+                      "description": "Product numbers from the file for which no product was found",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/quick-order/product": {
+      "post": {
+        "tags": [
+          "B2B Quick Order"
+        ],
+        "summary": "Search products for quick order",
+        "description": "Searches variant-level products that can be ordered with quick order, for example to suggest products while the customer types. Only products that belong to a display group are returned, options are loaded with their groups. The search term is mandatory. GET is also accepted, with the criteria as query parameters. Requires a customer for whom the Quick Order feature is enabled.",
+        "operationId": "searchQuickOrderProduct",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Criteria"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "search"
+                    ],
+                    "properties": {
+                      "search": {
+                        "description": "Search term, for example a product name or number",
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ProductListResponse"
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/quote/{id}/add-promotion": {
+      "post": {
+        "tags": [
+          "B2B Quote Management"
+        ],
+        "summary": "Add a promotion code to a quote",
+        "description": "Adds a promotion to the cart of the quote that is being checked out and recalculates it. The result is stored on the quote, so later calls start from the discounted cart. Adding promotions is not allowed for quotes when the promotion setting of the sales channel is disabled, the request is rejected with status 400. If the code is empty after trimming, nothing is stored and an empty cart is returned.",
+        "operationId": "addQuotePromotion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "description": "Identifier of the quote"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cart of the quote, recalculated with the promotion changes. Cart errors, for example a promotion that is excluded or not applicable, are listed in the errors property.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Promotions are not allowed for quotes in this sales channel",
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "description": "Missing employee permission",
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "description": "Quote is not accessible",
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "description": "Promotion code to apply. Leading and trailing whitespace is ignored.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/quote/{quoteId}/remove-discount-item/{lineItemId}": {
+      "delete": {
+        "tags": [
+          "B2B Quote Management"
+        ],
+        "summary": "Remove a promotion from a quote",
+        "description": "Removes one promotion line item from the cart of the quote and recalculates it. Only promotion line items can be removed, any other line item id is answered with status 404. Adding promotions is not allowed for quotes when the promotion setting of the sales channel is disabled, the request is rejected with status 400. If the quote has no stored cart yet, an empty cart is returned.",
+        "operationId": "removeQuotePromotion",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "description": "Identifier of the quote"
+          },
+          {
+            "name": "lineItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "description": "Identifier of the promotion line item in the cart of the quote"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cart of the quote, recalculated with the promotion changes. Cart errors, for example a promotion that is excluded or not applicable, are listed in the errors property.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Promotions are not allowed for quotes in this sales channel",
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "description": "Missing employee permission",
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "description": "Quote is not accessible",
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/quote/{id}/reset-promotion": {
+      "get": {
+        "tags": [
+          "B2B Quote Management"
+        ],
+        "summary": "Reset the promotions of a quote",
+        "description": "Rebuilds the cart of the quote from its line items and stores it, which removes all promotions that were added with the add promotion route. Despite being a GET request, this call changes the stored quote.",
+        "operationId": "resetQuotePromotion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "description": "Identifier of the quote"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The promotions were reset. The response has no body."
+          },
+          "403": {
+            "description": "Missing employee permission",
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "description": "Quote is not accessible",
+            "$ref": "#/components/responses/404"
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
     "/quote/request": {
       "post": {
         "tags": [
@@ -24060,7 +25849,27 @@
                         "elements": {
                           "type": "array",
                           "items": {
-                            "$ref": "#/components/schemas/Quote"
+                            "allOf": [
+                              {
+                                "$ref": "#/components/schemas/Quote"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "extensions": {
+                                    "type": "object",
+                                    "required": [
+                                      "unreadCounts"
+                                    ],
+                                    "properties": {
+                                      "unreadCounts": {
+                                        "$ref": "#/components/schemas/QuoteUnreadCounts"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
                           }
                         }
                       },
@@ -24076,6 +25885,9 @@
           },
           "400": {
             "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
           }
         },
         "security": [
@@ -24311,6 +26123,9 @@
               }
             }
           },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
           "404": {
             "description": "Quote not found"
           }
@@ -24398,6 +26213,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
           },
           "404": {
             "description": "Quote not found"
@@ -24508,6 +26326,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
           },
           "404": {
             "description": "Quote not found"
@@ -24621,6 +26442,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
           },
           "404": {
             "description": "Quote not found"
@@ -25433,7 +27257,7 @@
           "B2B Quote Management"
         ],
         "summary": "Change payment or shipping method",
-        "description": "This route is used to change a payment or shipping method when place a order ",
+        "description": "This route is used to change a payment or shipping method when placing an order. Only quotes in state replied can be configured; other states answer 400.",
         "operationId": "switchPaymentOrShippingMethod",
         "parameters": [
           {
@@ -25479,6 +27303,92 @@
           },
           "400": {
             "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/quote/{id}/confirm": {
+      "post": {
+        "tags": [
+          "B2B Quote Management"
+        ],
+        "summary": "Load the confirm cart of a quote",
+        "description": "Restores the quote cart for checkout, validates the customer addresses and returns the cart with its errors and the selectable payment and shipping methods, without placing an order. The quote must be in the state `replied`. An expired quote is only rejected by the order route.",
+        "operationId": "confirmQuote",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identifier of the quote",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The quote cart with its errors and the selectable payment and shipping methods",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "cart",
+                    "paymentMethods",
+                    "shippingMethods",
+                    "apiAlias"
+                  ],
+                  "properties": {
+                    "apiAlias": {
+                      "type": "string",
+                      "enum": [
+                        "quote_confirm"
+                      ]
+                    },
+                    "cart": {
+                      "$ref": "#/components/schemas/Cart"
+                    },
+                    "paymentMethods": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PaymentMethod"
+                      }
+                    },
+                    "shippingMethods": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ShippingMethod"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
           }
         },
         "security": [
@@ -25541,6 +27451,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
           "403": {
             "$ref": "#/components/responses/403"
           },
@@ -25597,6 +27510,12 @@
           },
           "400": {
             "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
           }
         },
         "security": [
@@ -25669,6 +27588,9 @@
               }
             }
           },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
           "404": {
             "description": "Quote not found"
           }
@@ -25728,6 +27650,9 @@
           },
           "400": {
             "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
           }
         },
         "security": [
@@ -25790,6 +27715,9 @@
           },
           "400": {
             "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
           }
         },
         "security": [
@@ -25892,6 +27820,9 @@
           },
           "400": {
             "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
           }
         },
         "security": [
@@ -25964,6 +27895,9 @@
           },
           "400": {
             "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
           }
         },
         "security": [
@@ -26046,6 +27980,9 @@
           },
           "400": {
             "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
           }
         },
         "security": [
@@ -26112,6 +28049,175 @@
           },
           "400": {
             "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/quote/{id}/history": {
+      "get": {
+        "tags": [
+          "B2B Quote Management"
+        ],
+        "summary": "Fetch the history of a quote",
+        "description": "Returns the history entries of a quote in chronological order, as they are shown in the storefront.",
+        "operationId": "getQuoteHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identifier of the quote",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "History entries of the quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "histories",
+                    "mergedHistoryIds",
+                    "unreadHistoryIds"
+                  ],
+                  "properties": {
+                    "histories": {
+                      "description": "History entries ordered by creation date, oldest first. Entries that were merged into another entry are not listed.",
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/QuoteHistory"
+                      }
+                    },
+                    "mergedHistoryIds": {
+                      "description": "Maps the identifier of a listed history entry to the identifiers of the entries that were merged into it.",
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{32}$"
+                        }
+                      }
+                    },
+                    "unreadHistoryIds": {
+                      "description": "Identifiers of history entries the customer has not seen yet.",
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{32}$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "B2B Quote Management"
+        ],
+        "summary": "Fetch the history of a quote",
+        "description": "Returns the history entries of a quote in chronological order, as they are shown in the storefront. The route does not read a request body, POST is accepted as an alternative to GET.",
+        "operationId": "readQuoteHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identifier of the quote",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "History entries of the quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "histories",
+                    "mergedHistoryIds",
+                    "unreadHistoryIds"
+                  ],
+                  "properties": {
+                    "histories": {
+                      "description": "History entries ordered by creation date, oldest first. Entries that were merged into another entry are not listed.",
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/QuoteHistory"
+                      }
+                    },
+                    "mergedHistoryIds": {
+                      "description": "Maps the identifier of a listed history entry to the identifiers of the entries that were merged into it.",
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{32}$"
+                        }
+                      }
+                    },
+                    "unreadHistoryIds": {
+                      "description": "Identifiers of history entries the customer has not seen yet.",
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{32}$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
           }
         },
         "security": [
@@ -26840,6 +28946,166 @@
         ]
       }
     },
+    "/shopping-list/{id}/line-items": {
+      "post": {
+        "tags": [
+          "B2B Shopping Lists"
+        ],
+        "summary": "Load the line items of a shopping list",
+        "description": "Returns the line items of one shopping list. The given criteria are extended with a filter on the shopping list, so only its line items are found. GET is also accepted, with the criteria as query parameters. Requires a logged-in customer.",
+        "operationId": "readShoppingListLineItems",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Identifier of the shopping list",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Criteria"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Entity search result containing the shopping list line items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "properties": {
+                        "elements": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/B2bComponentsShoppingListLineItem"
+                          }
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EntitySearchResult"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/checkout/finish/generate-checkout-sweetener": {
+      "post": {
+        "tags": [
+          "Checkout Sweetener"
+        ],
+        "summary": "Generate a message for the order finish page",
+        "description": "Returns a short generated thank-you message for a finished order. The message is created once, stored on the order and returned unchanged on later calls. If the AI checkout message is disabled in the sales channel, or the order matches none of the configured availability rules, the response is empty with status 204. The order must belong to the logged-in customer; guest orders can be identified with the deepLinkCode of the order. GET is deprecated, use POST.",
+        "operationId": "generateCheckoutSweetener",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "orderId"
+                ],
+                "properties": {
+                  "orderId": {
+                    "description": "Identifier of the finished order",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "deepLinkCode": {
+                    "description": "Deep link code of the order, required to access the order of a guest customer",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The generated message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "text"
+                  ],
+                  "properties": {
+                    "text": {
+                      "description": "The message to show on the finish page",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No message is generated for this order. The response has no body."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
     "/checkout/bundle/{bundleId}/detach": {
       "post": {
         "tags": [
@@ -26929,13 +29195,44 @@
         ]
       }
     },
+    "/order": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  [],
+                  {
+                    "properties": {
+                      "checkReturnability": {
+                        "description": "Adds the `swagOrderReturnability` extension to every order: whether the customer can request a return and which line items can be returned. Only evaluated when a customer is logged in and self-service returns are enabled for the sales channel, so a missing extension means the customer cannot request returns.",
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ]
+      }
+    },
     "/order/{orderId}/return": {
       "post": {
         "tags": [
           "Order Return Management"
         ],
         "summary": "Create an order return",
-        "description": "Create a return for an order of the logged-in customer.",
+        "description": "Create a return for an order of the logged-in customer. Requires self-service returns to be enabled for the sales channel of the order, otherwise responds with 403 (ORDER_RETURN__SELF_SERVICE_RETURNS_DISABLED). The order has to match the return eligibility rule of the sales channel, and every product has to be in an eligible product stream that includes it. An order can only have one active return at a time. B2B employees require the return.manage permission and access to the order in their order history.",
         "operationId": "createOrderReturn",
         "parameters": [
           {
@@ -26985,18 +29282,9 @@
                         "reasonId": {
                           "type": "string",
                           "pattern": "^[0-9a-f]{32}$"
-                        },
-                        "internalComment": {
-                          "type": "string"
                         }
                       }
                     }
-                  },
-                  "includesShippingCosts": {
-                    "type": "boolean"
-                  },
-                  "internalComment": {
-                    "type": "string"
                   }
                 }
               }
@@ -27014,8 +29302,373 @@
               }
             }
           },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
           "400": {
             "$ref": "#/components/responses/400"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "description": "The order already has an active return (ORDER_RETURN__RETURN_ALREADY_ACTIVE), an item cannot be returned (ORDER_RETURN__LINE_ITEM_NOT_RETURNABLE) or the available return quantity would be exceeded (ORDER_RETURN__RETURN_QUANTITY_EXCEEDED)."
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/order-return": {
+      "get": {
+        "tags": [
+          "Order Return Management"
+        ],
+        "summary": "List the returns of the logged-in customer",
+        "description": "Lists returns of the logged-in customer, newest first. Supports the common Store API criteria parameters for paging, sorting and filtering as query parameters. B2B employees require the return.manage permission and only see returns for orders visible in their order history.\n\n**Available Associations:**\n- `order` - Order to which this return belongs.\n- `state` - Current state of the return.\n- `lineItems` - Line items of the return.",
+        "operationId": "readOrderReturns",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A paginated list of the customer's returns",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer"
+                    },
+                    "elements": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderReturn"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/order-return/reasons": {
+      "get": {
+        "tags": [
+          "Order Return Management"
+        ],
+        "summary": "List the return reasons a customer can choose",
+        "description": "Lists the active return reasons of the current sales channel in the context language, sorted by priority. Pass the id of a reason as `reasonId` when requesting a return. Responds with 403 (ORDER_RETURN__SELF_SERVICE_RETURNS_DISABLED) when self-service returns are disabled for the sales channel. B2B employees require the return.manage permission.",
+        "operationId": "readOrderReturnReasons",
+        "responses": {
+          "200": {
+            "description": "The return reasons of the sales channel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderReturnLineItemReason"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ]
+      }
+    },
+    "/order-return/{orderReturnId}/cancel": {
+      "post": {
+        "tags": [
+          "Order Return Management"
+        ],
+        "summary": "Cancel an open order return",
+        "description": "Cancels an open return of the logged-in customer and restores the captured line-item states. B2B employees require the return.manage permission and access to the order in their order history.",
+        "operationId": "cancelOrderReturn",
+        "parameters": [
+          {
+            "name": "orderReturnId",
+            "in": "path",
+            "description": "Identifier of the order return",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The order return was cancelled."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "description": "The return is no longer requested (ORDER_RETURN__RETURN_ALREADY_PROCESSED) or was created without restore data (ORDER_RETURN__RETURN_SNAPSHOTS_MISSING)."
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/order-return/{orderReturnId}/labels": {
+      "get": {
+        "tags": [
+          "Order Return Management"
+        ],
+        "summary": "List available return-label downloads",
+        "description": "Lists labels for a return owned by the logged-in customer. B2B employees require the return.manage permission and access to the order in their order history.",
+        "operationId": "listOrderReturnLabels",
+        "parameters": [
+          {
+            "name": "orderReturnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Available return-label download routes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "available",
+                    "labels"
+                  ],
+                  "properties": {
+                    "available": {
+                      "description": "Whether the return offers labels for download.",
+                      "type": "boolean"
+                    },
+                    "labels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "downloadUrl"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}$"
+                          },
+                          "downloadUrl": {
+                            "description": "Authorized Store API route that downloads the label.",
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/order-return/{orderReturnId}/labels/download": {
+      "get": {
+        "tags": [
+          "Order Return Management"
+        ],
+        "summary": "Download all return-label files as one ZIP",
+        "description": "Downloads every label file of a return owned by the logged-in customer as one ZIP archive. External label links are not part of the archive. B2B employees require the return.manage permission and access to the order in their order history.",
+        "operationId": "downloadOrderReturnLabelArchive",
+        "parameters": [
+          {
+            "name": "orderReturnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ZIP archive of the label files",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "410": {
+            "description": "The return was cancelled or declined."
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/order-return-label/{orderReturnLabelId}/download": {
+      "get": {
+        "tags": [
+          "Order Return Management"
+        ],
+        "summary": "Download a return label",
+        "description": "Downloads a label after ownership checks. B2B employees require the return.manage permission and access to the order in their order history.",
+        "operationId": "downloadOrderReturnLabel",
+        "parameters": [
+          {
+            "name": "orderReturnLabelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private media file or authorized external redirect"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "410": {
+            "description": "The return was cancelled or declined."
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
           }
         },
         "security": [
@@ -27117,6 +29770,1200 @@
         "security": [
           {
             "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/subscription/{subscriptionId}/activate": {
+      "post": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Activate a subscription",
+        "description": "Activates a subscription, for example to resume one that is paused. Requires a logged in customer, guest customers are allowed. Only subscriptions of the logged in customer can be addressed. The response is the new state of the subscription.",
+        "operationId": "activateSubscription",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "in": "path",
+            "description": "ID of the subscription of the logged in customer.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The state the subscription is in after the transition.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateMachineState"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The state machine does not allow the transition from the current state of the subscription."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "403": {
+            "$ref": "#/components/responses/403",
+            "description": "No customer is logged in."
+          },
+          "404": {
+            "$ref": "#/components/responses/404",
+            "description": "The customer has no subscription with this id."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      }
+    },
+    "/subscription/{subscriptionId}/cancel": {
+      "post": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Cancel a subscription",
+        "description": "Cancels a subscription. If the subscription still has remaining executions, it is only flagged for cancellation and ends once they are used up; otherwise it is cancelled immediately. Requires a logged in customer, guest customers are allowed. Only subscriptions of the logged in customer can be addressed. The response is the new state of the subscription.",
+        "operationId": "cancelSubscription",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "in": "path",
+            "description": "ID of the subscription of the logged in customer.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The state the subscription is in after the transition.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateMachineState"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The state machine does not allow the transition from the current state of the subscription."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "403": {
+            "$ref": "#/components/responses/403",
+            "description": "No customer is logged in."
+          },
+          "404": {
+            "$ref": "#/components/responses/404",
+            "description": "The customer has no subscription with this id."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      }
+    },
+    "/subscription/{subscriptionId}/pause": {
+      "post": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Pause a subscription",
+        "description": "Pauses a subscription, so no further orders are created until it is activated again. Requires a logged in customer, guest customers are allowed. Only subscriptions of the logged in customer can be addressed. The response is the new state of the subscription.",
+        "operationId": "pauseSubscription",
+        "parameters": [
+          {
+            "name": "subscriptionId",
+            "in": "path",
+            "description": "ID of the subscription of the logged in customer.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The state the subscription is in after the transition.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateMachineState"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The state machine does not allow the transition from the current state of the subscription."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "403": {
+            "$ref": "#/components/responses/403",
+            "description": "No customer is logged in."
+          },
+          "404": {
+            "$ref": "#/components/responses/404",
+            "description": "The customer has no subscription with this id."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      }
+    },
+    "/subscription": {
+      "post": {
+        "tags": [
+          "Subscription",
+          "Endpoints supporting Criteria "
+        ],
+        "summary": "Fetch the subscriptions of the customer",
+        "description": "Returns the subscriptions of the logged in customer. The given `Criteria` is applied on top of a filter that restricts the result to the customer's own subscriptions. The route also accepts GET with the criteria as query parameters. Requires a logged in customer, guest customers are allowed. Only subscriptions of the logged in customer can be addressed.",
+        "operationId": "readSubscription",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Criteria"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Entity search result containing subscriptions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "required": [
+                        "elements"
+                      ],
+                      "properties": {
+                        "total": {
+                          "description": "Total amount",
+                          "type": "integer"
+                        },
+                        "aggregations": {
+                          "description": "aggregation result",
+                          "$ref": "#/components/schemas/EntitySearchResult/properties/aggregations"
+                        },
+                        "elements": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Subscription"
+                          }
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EntitySearchResult"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The `Criteria` sent with the request is invalid, e.g. an unknown filter field, sorting field or association."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "403": {
+            "$ref": "#/components/responses/403",
+            "description": "No customer is logged in."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      }
+    },
+    "/subscription/checkout/cart": {
+      "get": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Fetch or create the subscription cart",
+        "description": "This is the subscription variant of the route: it works on the separate subscription cart and context that belong to the plan and interval given in the `sw-subscription-plan` and `sw-subscription-interval` headers, not on the regular cart and context of the shopper. The `sw-context-token` header is required and identifies the shopper's own context. Returns the subscription cart of this plan and interval and creates it if it does not exist yet. The route also accepts POST.\n\nThe `sw-context-token` response header contains the shopper's own context token, never the token derived internally for the plan and interval, so clients keep using the token they already have.",
+        "operationId": "readSubscriptionCart",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cart",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The `sw-subscription-plan`, `sw-subscription-interval` or `sw-context-token` header is missing."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "412": {
+            "description": "No subscription plan with the id from `sw-subscription-plan` exists, or it has no interval with the id from `sw-subscription-interval`. With the `v6.8.0.0` feature flag active this error is returned with status 400 instead."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Delete the subscription cart",
+        "description": "This is the subscription variant of the route: it works on the separate subscription cart and context that belong to the plan and interval given in the `sw-subscription-plan` and `sw-subscription-interval` headers, not on the regular cart and context of the shopper. The `sw-context-token` header is required and identifies the shopper's own context. Deletes the subscription cart of this plan and interval. The regular cart is not touched.",
+        "operationId": "deleteSubscriptionCart",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successfully deleted the cart"
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The `sw-subscription-plan`, `sw-subscription-interval` or `sw-context-token` header is missing."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "412": {
+            "description": "No subscription plan with the id from `sw-subscription-plan` exists, or it has no interval with the id from `sw-subscription-interval`. With the `v6.8.0.0` feature flag active this error is returned with status 400 instead."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      }
+    },
+    "/subscription/checkout/cart/line-item": {
+      "post": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Add items to the subscription cart",
+        "description": "This is the subscription variant of the route: it works on the separate subscription cart and context that belong to the plan and interval given in the `sw-subscription-plan` and `sw-subscription-interval` headers, not on the regular cart and context of the shopper. The `sw-context-token` header is required and identifies the shopper's own context. Adds items such as products or promotions to the subscription cart and recalculates it. Items are referenced by `referencedId`.\n\nThe `sw-context-token` response header contains the shopper's own context token, never the token derived internally for the plan and interval, so clients keep using the token they already have.",
+        "operationId": "addSubscriptionLineItem",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CartItems"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated cart.",
+            "headers": {
+              "sw-context-token": {
+                "description": "Contains sw-context-token value",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The items are invalid, or the `sw-subscription-plan`, `sw-subscription-interval` or `sw-context-token` header is missing."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "412": {
+            "description": "No subscription plan with the id from `sw-subscription-plan` exists, or it has no interval with the id from `sw-subscription-interval`. With the `v6.8.0.0` feature flag active this error is returned with status 400 instead."
+          },
+          "429": {
+            "$ref": "#/components/responses/429",
+            "description": "Too many repeated line item additions. Wait for the number of seconds provided in the error before retrying."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Update items in the subscription cart",
+        "description": "This is the subscription variant of the route: it works on the separate subscription cart and context that belong to the plan and interval given in the `sw-subscription-plan` and `sw-subscription-interval` headers, not on the regular cart and context of the shopper. The `sw-context-token` header is required and identifies the shopper's own context. Changes the quantity or payload of items that are already in the subscription cart and recalculates it.\n\nThe `sw-context-token` response header contains the shopper's own context token, never the token derived internally for the plan and interval, so clients keep using the token they already have.",
+        "operationId": "updateSubscriptionLineItem",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CartItemsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated cart.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The items are invalid, or the `sw-subscription-plan`, `sw-subscription-interval` or `sw-context-token` header is missing."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "404": {
+            "$ref": "#/components/responses/404",
+            "description": "One of the given ids does not reference a line item of the subscription cart."
+          },
+          "412": {
+            "description": "No subscription plan with the id from `sw-subscription-plan` exists, or it has no interval with the id from `sw-subscription-interval`. With the `v6.8.0.0` feature flag active this error is returned with status 400 instead."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Remove items from the subscription cart",
+        "description": "This is the subscription variant of the route: it works on the separate subscription cart and context that belong to the plan and interval given in the `sw-subscription-plan` and `sw-subscription-interval` headers, not on the regular cart and context of the shopper. The `sw-context-token` header is required and identifies the shopper's own context. Removes items from the subscription cart and recalculates it. The ids are the line item ids of the subscription cart.\n\nThe `sw-context-token` response header contains the shopper's own context token, never the token derived internally for the plan and interval, so clients keep using the token they already have.",
+        "operationId": "removeSubscriptionLineItem",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "description": "A list of product identifiers.",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The updated cart.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The `sw-subscription-plan`, `sw-subscription-interval` or `sw-context-token` header is missing."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "404": {
+            "$ref": "#/components/responses/404",
+            "description": "One of the given ids does not reference a line item of the subscription cart."
+          },
+          "412": {
+            "description": "No subscription plan with the id from `sw-subscription-plan` exists, or it has no interval with the id from `sw-subscription-interval`. With the `v6.8.0.0` feature flag active this error is returned with status 400 instead."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      }
+    },
+    "/subscription/checkout/gateway": {
+      "get": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Call the subscription checkout gateway",
+        "description": "This is the subscription variant of the route: it works on the separate subscription cart and context that belong to the plan and interval given in the `sw-subscription-plan` and `sw-subscription-interval` headers, not on the regular cart and context of the shopper. The `sw-context-token` header is required and identifies the shopper's own context. Calls the checkout gateway for the subscription cart, which apps use to change the available payment and shipping methods. The route also accepts POST.",
+        "operationId": "checkoutSubscriptionGateway",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checkout gateway response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "payments",
+                    "shipments",
+                    "errors"
+                  ],
+                  "properties": {
+                    "payments": {
+                      "description": "Payment methods that are available after the gateway ran.",
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PaymentMethod"
+                      }
+                    },
+                    "shipments": {
+                      "description": "Shipping methods that are available after the gateway ran.",
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ShippingMethod"
+                      }
+                    },
+                    "errors": {
+                      "description": "Cart errors added by the gateway. An empty list is returned as `[]`, otherwise the errors are keyed by their id.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/CartError"
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": {
+                            "$ref": "#/components/schemas/CartError"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The `sw-subscription-plan`, `sw-subscription-interval` or `sw-context-token` header is missing."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "412": {
+            "description": "No subscription plan with the id from `sw-subscription-plan` exists, or it has no interval with the id from `sw-subscription-interval`. With the `v6.8.0.0` feature flag active this error is returned with status 400 instead."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      }
+    },
+    "/subscription/checkout/order": {
+      "post": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Create an order and subscription from the subscription cart",
+        "description": "This is the subscription variant of the route: it works on the separate subscription cart and context that belong to the plan and interval given in the `sw-subscription-plan` and `sw-subscription-interval` headers, not on the regular cart and context of the shopper. The `sw-context-token` header is required and identifies the shopper's own context. Creates an order from the subscription cart and deletes that cart. Because the cart belongs to a subscription plan, the order also creates the subscription and triggers the subscription placed flow. A logged in customer is required, guest customers are allowed.\n\nThe `sw-context-token` response header contains the shopper's own context token, never the token derived internally for the plan and interval, so clients keep using the token they already have.",
+        "operationId": "createSubscriptionOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "description": "Contains additional metadata which is stored together with the order. It can also contain payment transaction details.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "customerComment": {
+                    "description": "Adds a comment from the customer to the order.",
+                    "type": "string"
+                  },
+                  "affiliateCode": {
+                    "description": "The affiliate code can be used to track which referrer the customer came through. An example could be `Price-comparison-company-XY`.",
+                    "type": "string"
+                  },
+                  "campaignCode": {
+                    "description": "The campaign code is used to track which action the customer came from. An example could be `Summer-Deals`",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The cart cannot be turned into an order, e.g. because it is empty, or the `sw-subscription-plan`, `sw-subscription-interval` or `sw-context-token` header is missing."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "403": {
+            "$ref": "#/components/responses/403",
+            "description": "No customer is logged in."
+          },
+          "409": {
+            "description": "The `hash` sent by the client does not match the current cart content, so the cart changed since it was last read."
+          },
+          "412": {
+            "description": "No subscription plan with the id from `sw-subscription-plan` exists, or it has no interval with the id from `sw-subscription-interval`. With the `v6.8.0.0` feature flag active this error is returned with status 400 instead."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      }
+    },
+    "/subscription/context": {
+      "get": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Fetch the subscription context",
+        "description": "This is the subscription variant of the route: it works on the separate subscription cart and context that belong to the plan and interval given in the `sw-subscription-plan` and `sw-subscription-interval` headers, not on the regular cart and context of the shopper. The `sw-context-token` header is required and identifies the shopper's own context. Returns the context the subscription cart is calculated with, such as currency, payment method, shipping method and addresses.",
+        "operationId": "readSubscriptionContext",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns the current context.",
+            "headers": {
+              "sw-context-token": {
+                "description": "Contains sw-context-token value",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesChannelContext"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The `sw-subscription-plan`, `sw-subscription-interval` or `sw-context-token` header is missing."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "412": {
+            "description": "No subscription plan with the id from `sw-subscription-plan` exists, or it has no interval with the id from `sw-subscription-interval`. With the `v6.8.0.0` feature flag active this error is returned with status 400 instead."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Modify the subscription context",
+        "description": "This is the subscription variant of the route: it works on the separate subscription cart and context that belong to the plan and interval given in the `sw-subscription-plan` and `sw-subscription-interval` headers, not on the regular cart and context of the shopper. The `sw-context-token` header is required and identifies the shopper's own context. Changes the subscription context, for example the payment method, shipping method or addresses used for the subscription cart. The `sw-context-token` response header contains the shopper's own context token.",
+        "operationId": "updateSubscriptionContext",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "currencyId": {
+                    "description": "Currency",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "languageId": {
+                    "description": "Language",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "billingAddressId": {
+                    "description": "Billing Address",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "shippingAddressId": {
+                    "description": "Shipping Address",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "paymentMethodId": {
+                    "description": "Payment Method",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "shippingMethodId": {
+                    "description": "Shipping Method",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "countryId": {
+                    "description": "Country. Without a logged in customer, a country that differs from the stored `shippingAddress` removes the prospective customer.",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "countryStateId": {
+                    "description": "Country State. Without a logged in customer, a state that differs from the stored `shippingAddress` removes the prospective customer.",
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "shippingAddress": {
+                    "description": "Only without a logged in customer: the address the visitor has entered so far, stored as the `prospectiveCustomer` of the context. Replaces the stored shipping address, its country becomes the context country. `null` removes the prospective customer. Can not be combined with `countryId` or `countryStateId`.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/ProspectiveCustomerAddress"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "billingAddress": {
+                    "description": "Only without a logged in customer: a billing address that differs from the shipping address. `null` removes it.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/ProspectiveCustomerAddress"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ContextTokenResponse"
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "One of the submitted ids is not a string, or does not reference an entity that is available in the current sales channel, an address is invalid, an address was sent for a logged in customer, or a shipping address was sent together with a country. It is also returned when the `sw-subscription-plan`, `sw-subscription-interval` or `sw-context-token` header is missing."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "403": {
+            "$ref": "#/components/responses/403",
+            "description": "A billing or shipping address id was sent without a logged in customer."
+          },
+          "412": {
+            "description": "No subscription plan with the id from `sw-subscription-plan` exists, or it has no interval with the id from `sw-subscription-interval`. With the `v6.8.0.0` feature flag active this error is returned with status 400 instead."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      }
+    },
+    "/subscription/context/gateway": {
+      "post": {
+        "tags": [
+          "Subscription"
+        ],
+        "summary": "Call the subscription context gateway",
+        "description": "This is the subscription variant of the route: it works on the separate subscription cart and context that belong to the plan and interval given in the `sw-subscription-plan` and `sw-subscription-interval` headers, not on the regular cart and context of the shopper. The `sw-context-token` header is required and identifies the shopper's own context. Calls the context gateway for the subscription context, which apps use to change the context, e.g. the selected payment method. The route also accepts GET.\n\nThe context token of the response is only replaced when it was derived for the subscription context. A token the gateway rotates for the shopper, e.g. on a customer login, is returned unchanged.",
+        "operationId": "contextSubscriptionGateway",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "required": [
+                  "appName"
+                ],
+                "properties": {
+                  "appName": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/GatewayContextTokenResponse"
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "App server communication error, or the `sw-subscription-plan`, `sw-subscription-interval` or `sw-context-token` header is missing."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "412": {
+            "description": "No subscription plan with the id from `sw-subscription-plan` exists, or it has no interval with the id from `sw-subscription-interval`. With the `v6.8.0.0` feature flag active this error is returned with status 400 instead."
+          },
+          "422": {
+            "description": "Error provided by App Server with message to show customer"
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      }
+    },
+    "/subscription/payment-method": {
+      "post": {
+        "tags": [
+          "Subscription",
+          "Endpoints supporting Criteria "
+        ],
+        "summary": "Fetch payment methods usable for subscriptions",
+        "description": "This is the subscription variant of the route: it works on the separate subscription cart and context that belong to the plan and interval given in the `sw-subscription-plan` and `sw-subscription-interval` headers, not on the regular cart and context of the shopper. The `sw-context-token` header is required and identifies the shopper's own context. Loads the payment methods of the sales channel, reduced to those whose payment handler supports recurring payments, because only these can pay a subscription. The route also accepts GET.\n\n**Available Associations:**\n- `media` - Payment method logo or icon image",
+        "operationId": "readSubscriptionPaymentMethod",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "name": "sw-include-search-info",
+            "in": "header",
+            "description": "Controls whether API search information is included in the response. Default is 1 (enabled), will be 0 (disabled) in the next major version.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ],
+              "default": "1"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Criteria"
+                  },
+                  {
+                    "properties": {
+                      "onlyAvailable": {
+                        "description": "List only available",
+                        "type": "boolean"
+                      }
+                    },
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/PaymentMethodListResponse"
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The `Criteria` sent with the request is invalid, or the `sw-subscription-plan`, `sw-subscription-interval` or `sw-context-token` header is missing."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "412": {
+            "description": "No subscription plan with the id from `sw-subscription-plan` exists, or it has no interval with the id from `sw-subscription-interval`. With the `v6.8.0.0` feature flag active this error is returned with status 400 instead."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
+          }
+        ]
+      }
+    },
+    "/subscription/shipping-method": {
+      "post": {
+        "tags": [
+          "Subscription",
+          "Endpoints supporting Criteria "
+        ],
+        "summary": "Fetch shipping methods for the subscription context",
+        "description": "This is the subscription variant of the route: it works on the separate subscription cart and context that belong to the plan and interval given in the `sw-subscription-plan` and `sw-subscription-interval` headers, not on the regular cart and context of the shopper. The `sw-context-token` header is required and identifies the shopper's own context. Performs a filtered search for shipping methods, evaluated against the subscription cart and context. The route also accepts GET.",
+        "operationId": "readSubscriptionShippingMethod",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/swSubscriptionPlan"
+          },
+          {
+            "$ref": "#/components/parameters/swSubscriptionInterval"
+          },
+          {
+            "name": "sw-include-search-info",
+            "in": "header",
+            "description": "Controls whether API search information is included in the response. Default is 1 (enabled), will be 0 (disabled) in the next major version.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ],
+              "default": "1"
+            }
+          },
+          {
+            "name": "onlyAvailable",
+            "in": "query",
+            "description": "List only available shipping methods. This filters shipping methods methods which can not be used in the actual context because of their availability rule.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/swLanguageId"
+          },
+          {
+            "$ref": "#/components/parameters/swContextSource"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Criteria"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "required": [
+                        "elements"
+                      ],
+                      "properties": {
+                        "total": {
+                          "description": "Total amount",
+                          "type": "integer"
+                        },
+                        "aggregations": {
+                          "description": "aggregation result",
+                          "$ref": "#/components/schemas/EntitySearchResult/properties/aggregations"
+                        },
+                        "elements": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ShippingMethod"
+                          }
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EntitySearchResult"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400",
+            "description": "The `Criteria` sent with the request is invalid, or the `sw-subscription-plan`, `sw-subscription-interval` or `sw-context-token` header is missing."
+          },
+          "401": {
+            "$ref": "#/components/responses/401",
+            "description": "The `sw-access-key` header is missing."
+          },
+          "412": {
+            "description": "No subscription plan with the id from `sw-subscription-plan` exists, or it has no interval with the id from `sw-subscription-interval`. With the `v6.8.0.0` feature flag active this error is returned with status 400 instead."
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [],
+            "ContextToken": []
           }
         ]
       }
