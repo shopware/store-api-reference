@@ -201,6 +201,14 @@
             "type": "string",
             "pattern": "^[0-9a-f]{32}$"
           },
+          "guaranteeTermsMediaId": {
+            "description": "Unique identity of the document with the producer commercial durability guarantee terms.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{32}$"
+          },
           "productNumber": {
             "description": "Unique number assigned to individual products. Define rules for automatic assignment of every product creation as per your number range.",
             "type": "string"
@@ -242,6 +250,28 @@
           "manufacturerNumber": {
             "description": "Unique number that describes the manufacturer.",
             "type": "string"
+          },
+          "guaranteeMonths": {
+            "description": "Commercial durability guarantee duration in months.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "guaranteeConfirmed": {
+            "description": "Merchant confirmation that the producer commercial durability guarantee information is accurate and has been made available.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "guaranteeTermsUrl": {
+            "description": "URL of the producer commercial durability guarantee terms.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "ean": {
             "description": "Indicates EAN of the product.",
@@ -578,6 +608,17 @@
             "$ref": "#/components/schemas/Media",
             "description": "Open Graph image for social media sharing"
           },
+          "guaranteeTermsMedia": {
+            "description": "Document with the producer commercial durability guarantee terms",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Media"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "cmsPage": {
             "$ref": "#/components/schemas/CmsPage",
             "description": "Custom CMS page layout for the product detail page"
@@ -591,6 +632,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProductMedia"
+            }
+          },
+          "documents": {
+            "description": "Documents of the product per language, such as manuals, datasheets or certificates",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductDocument"
             }
           },
           "crossSellings": {
@@ -707,7 +755,11 @@
           "taxId",
           "productNumber",
           "stock",
-          "name"
+          "name",
+          "guaranteeMonths",
+          "guaranteeConfirmed",
+          "guaranteeTermsMediaId",
+          "guaranteeTermsUrl"
         ]
       },
       "AbstractDynamicPageOpenedPayload": {
@@ -6066,7 +6118,10 @@
                 "format": "float"
               }
             },
-            "type": "object"
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "companyTax": {
             "required": [
@@ -6086,7 +6141,10 @@
                 "format": "float"
               }
             },
-            "type": "object"
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "postalCodeRequired": {
             "description": "The postal code is made mandatory specification in the address, when boolean value is `true`.",
@@ -6105,7 +6163,10 @@
             "type": "string"
           },
           "addressFormat": {
-            "type": "object"
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "defaultPostalCodePattern": {
             "description": "Default pattern of postal or zip code.",
@@ -6858,6 +6919,7 @@
           "customerNumber",
           "firstName",
           "lastName",
+          "displayName",
           "email"
         ],
         "properties": {
@@ -6905,12 +6967,17 @@
             "pattern": "^[0-9a-f]{32}$"
           },
           "firstName": {
-            "description": "First name of the customer.",
+            "description": "First name of the customer. Empty for a commercial account without a contact person, use `displayName` for rendering.",
             "type": "string"
           },
           "lastName": {
-            "description": "Last name of the customer.",
+            "description": "Last name of the customer. Empty for a commercial account without a contact person, use `displayName` for rendering.",
             "type": "string"
+          },
+          "displayName": {
+            "description": "The name to render for this customer: the contact person, or the company when a commercial account has none.",
+            "type": "string",
+            "readOnly": true
           },
           "email": {
             "description": "Email ID of the customer.",
@@ -7238,10 +7305,85 @@
       },
       "CustomerAddressBody": {
         "description": "Added since version: 6.0.0.0",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CustomerAddressUpdateBody"
+          },
+          {
+            "description": "A new address needs a contact person or a company.",
+            "anyOf": [
+              {
+                "required": [
+                  "firstName",
+                  "lastName"
+                ]
+              },
+              {
+                "required": [
+                  "company"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "CustomerAddressRead": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "readOnly": true
+          },
+          "customerId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "readOnly": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "countryState": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CountryState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "salutation": {
+            "$ref": "#/components/schemas/Salutation"
+          }
+        },
+        "required": [
+          "customerId",
+          "createdAt",
+          "updatedAt",
+          "country",
+          "salutation"
+        ]
+      },
+      "CustomerAddressUpdateBody": {
+        "description": "Added since version: 6.7.18.0",
         "required": [
           "countryId",
-          "firstName",
-          "lastName",
           "zipcode",
           "city",
           "street"
@@ -7260,9 +7402,11 @@
             "pattern": "^[0-9a-f]{32}$"
           },
           "firstName": {
+            "description": "Required, unless the address belongs to a commercial account in a shop that turned `nameFieldsRequiredForCompanyAccounts` off. A new address needs the company instead then, and an update that omits the name keeps the stored value.",
             "type": "string"
           },
           "lastName": {
+            "description": "Required, unless the address belongs to a commercial account in a shop that turned `nameFieldsRequiredForCompanyAccounts` off. A new address needs the company instead then, and an update that omits the name keeps the stored value.",
             "type": "string"
           },
           "zipcode": {
@@ -7282,7 +7426,7 @@
             ]
           },
           "company": {
-            "description": "Company of the address. Required when `accountType` is `business`.",
+            "description": "Company of the address. Required when `accountType` is `business`, and when a new address omits the contact person. An update that omits the company keeps the stored value only when the names are optional, see `firstName`. Otherwise it is stored as `null`.",
             "type": "string"
           },
           "street": {
@@ -7353,59 +7497,6 @@
           }
         ],
         "type": "object"
-      },
-      "CustomerAddressRead": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{32}$",
-            "readOnly": true
-          },
-          "customerId": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{32}$",
-            "readOnly": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "country": {
-            "$ref": "#/components/schemas/Country"
-          },
-          "countryState": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CountryState"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "salutation": {
-            "$ref": "#/components/schemas/Salutation"
-          }
-        },
-        "required": [
-          "customerId",
-          "createdAt",
-          "updatedAt",
-          "country",
-          "salutation"
-        ]
       },
       "CustomerGroup": {
         "description": "Added since version: 6.0.0.0",
@@ -7540,7 +7631,8 @@
           "documentTypeId",
           "orderId",
           "config",
-          "deepLinkCode"
+          "deepLinkCode",
+          "typeName"
         ],
         "properties": {
           "id": {
@@ -7550,6 +7642,32 @@
           "documentTypeId": {
             "type": "string",
             "pattern": "^[0-9a-f]{32}$"
+          },
+          "typeName": {
+            "description": "Technical name of the document type. The listed values are the types Shopware ships; plugins and apps add their own.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "invoice",
+                  "delivery_note",
+                  "credit_note",
+                  "storno",
+                  "zugferd_invoice",
+                  "zugferd_embedded_invoice",
+                  "zugferd_credit_note",
+                  "zugferd_embedded_credit_note",
+                  "zugferd_cancellation_invoice",
+                  "zugferd_embedded_cancellation_invoice"
+                ]
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "referencedDocumentId": {
             "type": "string",
@@ -8791,7 +8909,8 @@
           "id",
           "email",
           "firstName",
-          "lastName"
+          "lastName",
+          "displayName"
         ],
         "properties": {
           "id": {
@@ -8812,16 +8931,21 @@
             "pattern": "^[0-9a-f]{32}$"
           },
           "firstName": {
-            "description": "First name of the customer.",
+            "description": "First name of the customer. Empty for a commercial account without a contact person, use `displayName` for rendering.",
             "type": "string"
           },
           "lastName": {
-            "description": "Last name of the customer.",
+            "description": "Last name of the customer. Empty for a commercial account without a contact person, use `displayName` for rendering.",
             "type": "string"
           },
           "company": {
             "description": "Name of the company.",
             "type": "string"
+          },
+          "displayName": {
+            "description": "The name to render for this order customer: the contact person, or the company when there is none.",
+            "type": "string",
+            "readOnly": true
           },
           "title": {
             "description": "Title name given to the customer like Dr, prof. etc.",
@@ -11957,7 +12081,10 @@
           },
           "hreflangActive": {
             "description": "When set to true, the sales channel pages are available in different languages.",
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "maintenance": {
             "description": "When `true`, it indicates that the sales channel is undergoing maintenance, and shopping is temporarily unavailable during this period.",
@@ -12263,7 +12390,8 @@
           "salesChannelId",
           "languageId",
           "currencyId",
-          "snippetSetId"
+          "snippetSetId",
+          "isExternalStorefront"
         ],
         "properties": {
           "id": {
@@ -12299,6 +12427,10 @@
           },
           "hreflangUseOnlyLocale": {
             "description": "This is used to toggle the language configurations, say between DE and DE-DE for instance.",
+            "type": "boolean"
+          },
+          "isExternalStorefront": {
+            "description": "Whether the domain points to an external (headless) storefront.",
             "type": "boolean"
           },
           "customFields": {
