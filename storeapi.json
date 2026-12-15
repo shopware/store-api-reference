@@ -8829,21 +8829,6 @@
             "type": "string",
             "const": "product"
           },
-          "variantListingConfig": {
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "displayParent": {
-                    "type": "boolean"
-                  }
-                }
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "mainVariantId": {
             "description": "Unique identity of main variant."
           },
