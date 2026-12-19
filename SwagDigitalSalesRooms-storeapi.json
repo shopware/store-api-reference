@@ -83,7 +83,8 @@
             "readOnly": true
           },
           "translated": {
-            "type": "object"
+            "type": "object",
+            "readOnly": true
           },
           "cmsPage": {
             "$ref": "#/components/schemas/CmsPage"
@@ -8257,6 +8258,7 @@
           "path",
           "private",
           "url",
+          "aiOrigin",
           "id"
         ],
         "properties": {
@@ -8348,6 +8350,17 @@
               "null"
             ]
           },
+          "aiOrigin": {
+            "description": "Whether the image was generated (`ai_generated`) or edited (`ai_modified`) with generative AI, `null` if no AI origin is known.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MediaAiOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "hasFile": {
             "description": "Runtime field, cannot be used as part of the criteria.",
             "type": "boolean"
@@ -8392,6 +8405,14 @@
         },
         "type": "object"
       },
+      "MediaAiOrigin": {
+        "type": "string",
+        "enum": [
+          "ai_generated",
+          "ai_modified"
+        ],
+        "description": "Whether the file was generated (`ai_generated`) or edited (`ai_modified`) with generative AI. The value is self-declared by the uploader and not verified."
+      },
       "MediaThumbnail": {
         "description": "Added since version: 6.0.0.0",
         "required": [
@@ -8399,7 +8420,8 @@
           "id",
           "mediaId",
           "width",
-          "height"
+          "height",
+          "aiOrigin"
         ],
         "properties": {
           "id": {
@@ -8439,6 +8461,18 @@
               "string",
               "null"
             ]
+          },
+          "aiOrigin": {
+            "description": "AI origin of the thumbnail's media, when the media is loaded with it. Runtime field, cannot be used as part of the criteria.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MediaAiOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true
           },
           "customFields": {
             "type": [
