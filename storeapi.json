@@ -5839,6 +5839,7 @@
           "path",
           "private",
           "url",
+          "aiOrigin",
           "id"
         ],
         "properties": {
@@ -5934,6 +5935,17 @@
               "null"
             ]
           },
+          "aiOrigin": {
+            "description": "Whether the image was generated (`ai_generated`) or edited (`ai_modified`) with generative AI, `null` if no AI origin is known.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MediaAiOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "hasFile": {
             "description": "Runtime field, cannot be used as part of the criteria.",
             "type": "boolean"
@@ -5983,6 +5995,14 @@
         },
         "type": "object"
       },
+      "MediaAiOrigin": {
+        "type": "string",
+        "enum": [
+          "ai_generated",
+          "ai_modified"
+        ],
+        "description": "Whether the file was generated (`ai_generated`) or edited (`ai_modified`) with generative AI. The value is self-declared by the uploader and not verified."
+      },
       "MediaThumbnail": {
         "description": "Added since version: 6.0.0.0",
         "required": [
@@ -5990,7 +6010,8 @@
           "id",
           "mediaId",
           "width",
-          "height"
+          "height",
+          "aiOrigin"
         ],
         "properties": {
           "id": {
@@ -6031,6 +6052,18 @@
               "string",
               "null"
             ]
+          },
+          "aiOrigin": {
+            "description": "AI origin of the thumbnail's media, when the media is loaded with it. Runtime field, cannot be used as part of the criteria.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MediaAiOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true
           },
           "customFields": {
             "type": [
@@ -13916,6 +13949,10 @@
           "403": {
             "$ref": "#/components/responses/403",
             "description": "No customer is logged in, or the logged in customer is a guest."
+          },
+          "429": {
+            "$ref": "#/components/responses/429",
+            "description": "Too many current password checks for this customer."
           }
         },
         "security": [
@@ -14054,6 +14091,10 @@
           "403": {
             "$ref": "#/components/responses/403",
             "description": "No customer is logged in, or the logged in customer is a guest."
+          },
+          "429": {
+            "$ref": "#/components/responses/429",
+            "description": "Too many current password checks for this customer."
           }
         },
         "security": [
@@ -14163,7 +14204,7 @@
                 ],
                 "properties": {
                   "hash": {
-                    "description": "Parameter from the link in the confirmation mail sent in Step 1",
+                    "description": "The exact, case-sensitive token from the password recovery link.",
                     "type": "string"
                   }
                 },
@@ -14206,6 +14247,10 @@
           "404": {
             "$ref": "#/components/responses/404",
             "description": "No customer recovery exists for the given `hash`."
+          },
+          "429": {
+            "$ref": "#/components/responses/429",
+            "description": "Too many recovery token checks from this client network."
           }
         },
         "security": [
@@ -14542,7 +14587,7 @@
           "Login & Registration"
         ],
         "summary": "Log in a customer",
-        "description": "Logs in customers given their credentials.",
+        "description": "Logs in customers given their credentials. The selected email address is validated after internationalized domain conversion. Invalid addresses return the same 401 response as incorrect credentials.",
         "operationId": "loginCustomer",
         "requestBody": {
           "required": true,
@@ -15149,7 +15194,7 @@
                 ],
                 "properties": {
                   "hash": {
-                    "description": "Parameter from the link in the confirmation mail sent in Step 1",
+                    "description": "The exact, case-sensitive token from the password recovery link.",
                     "type": "string"
                   },
                   "newPassword": {
@@ -15187,10 +15232,14 @@
           },
           "404": {
             "$ref": "#/components/responses/404",
-            "description": "No customer recovery exists for the given `hash`."
+            "description": "The customer associated with the recovery token no longer exists."
           },
           "410": {
-            "description": "The password recovery hash has expired and can no longer be used."
+            "description": "The recovery token is unknown, expired or already used."
+          },
+          "429": {
+            "$ref": "#/components/responses/429",
+            "description": "Too many recovery token checks from this client network."
           }
         },
         "security": [
@@ -15242,7 +15291,7 @@
         },
         "responses": {
           "200": {
-            "description": "If email corresponds to an existing customer, a mail will be sent out to that customer containing a link assembled using the following schema:\n\nReturns a success indicating a successful initialisation of the reset flow.",
+            "description": "The request was accepted. A recovery email is sent only if a matching customer account exists in this sales channel.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15257,7 +15306,11 @@
           },
           "401": {
             "$ref": "#/components/responses/401",
-            "description": "The `sw-access-key` header is missing. The response also uses this status when no customer exists for the given email address in this sales channel."
+            "description": "The `sw-access-key` header is missing."
+          },
+          "429": {
+            "$ref": "#/components/responses/429",
+            "description": "Too many recovery email requests for this account or from this client network."
           }
         },
         "security": [
