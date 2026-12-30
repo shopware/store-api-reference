@@ -170,10 +170,12 @@
           "extensions": {
             "properties": {
               "documentPortalBreadcrumb": {
-                "type": "object"
+                "type": "object",
+                "readOnly": true
               },
               "documentPortalReferences": {
-                "type": "object"
+                "type": "object",
+                "readOnly": true
               }
             },
             "type": "object"
@@ -421,10 +423,12 @@
           "extensions": {
             "properties": {
               "documentPortalReferences": {
-                "type": "object"
+                "type": "object",
+                "readOnly": true
               },
               "documentPortalBreadcrumb": {
-                "type": "object"
+                "type": "object",
+                "readOnly": true
               }
             },
             "type": "object"
@@ -637,10 +641,12 @@
           "extensions": {
             "properties": {
               "organizationBreadcrumb": {
-                "type": "object"
+                "type": "object",
+                "readOnly": true
               },
               "organizationInheritance": {
-                "type": "object"
+                "type": "object",
+                "readOnly": true
               }
             },
             "type": "object"
@@ -2025,6 +2031,17 @@
               "null"
             ]
           },
+          "aiOrigin": {
+            "description": "Whether the image was generated (`ai_generated`) or edited (`ai_modified`) with generative AI, `null` if no AI origin is known.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MediaAiOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "hasFile": {
             "description": "Runtime field, cannot be used as part of the criteria.",
             "type": "boolean"
@@ -2077,6 +2094,7 @@
           "path",
           "private",
           "url",
+          "aiOrigin",
           "id"
         ]
       },
@@ -3108,7 +3126,8 @@
               "bundleItemsCount": {
                 "description": "Runtime-only number of currently available bundle items used for storefront display and validation. Runtime field, cannot be used as part of the criteria.",
                 "type": "integer",
-                "format": "int64"
+                "format": "int64",
+                "readOnly": true
               },
               "bundleConfiguration": {
                 "description": "Bundle-level configuration row (priority, future bundle-wide attributes). 1:1 with the bundle; CASCADE-deleted with the bundle.",
@@ -3862,7 +3881,8 @@
           "extensions": {
             "properties": {
               "unreadCounts": {
-                "type": "object"
+                "type": "object",
+                "readOnly": true
               },
               "organizationId": {
                 "type": "string",
@@ -6956,6 +6976,30 @@
             "description": "How many copies of the bundle hold this product. Product bundles only. Experimental API, not part of our backwards compatibility promise.",
             "type": "integer"
           },
+          "bundleSelectionCopies": {
+            "description": "What each copy of the bundle holds, the same on every row of the bundle: one entry per group of copies that hold the same. Lags behind the rows after a quantity was changed in the cart. Product bundles only. Experimental API, not part of our backwards compatibility promise.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "copies",
+                "quantities"
+              ],
+              "properties": {
+                "copies": {
+                  "description": "Number of copies in the group.",
+                  "type": "integer"
+                },
+                "quantities": {
+                  "description": "Quantity one copy holds, by bundle item ID.",
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
           "bundleItemProductQuantity": {
             "description": "The product's own purchase limits. Product bundles only. Experimental API, not part of our backwards compatibility promise.",
             "type": "object",
@@ -8793,6 +8837,10 @@
           },
           "token": {
             "description": "Context token identifying the cart and the user session",
+            "type": "string"
+          },
+          "hash": {
+            "description": "Hash of the calculated cart and its context. Pass it to the order route to reject the order when the cart changed since it was shown to the customer.",
             "type": "string"
           },
           "price": {
@@ -12210,6 +12258,14 @@
           }
         }
       },
+      "MediaAiOrigin": {
+        "type": "string",
+        "enum": [
+          "ai_generated",
+          "ai_modified"
+        ],
+        "description": "Whether the file was generated (`ai_generated`) or edited (`ai_modified`) with generative AI. The value is self-declared by the uploader and not verified."
+      },
       "MediaThumbnail": {
         "description": "Added since version: 6.0.0.0",
         "required": [
@@ -12217,7 +12273,8 @@
           "id",
           "mediaId",
           "width",
-          "height"
+          "height",
+          "aiOrigin"
         ],
         "properties": {
           "id": {
@@ -12257,6 +12314,18 @@
               "string",
               "null"
             ]
+          },
+          "aiOrigin": {
+            "description": "AI origin of the thumbnail's media, when the media is loaded with it. Runtime field, cannot be used as part of the criteria.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MediaAiOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true
           },
           "customFields": {
             "type": [
@@ -13968,10 +14037,17 @@
         "description": "Additional flags for product listings",
         "properties": {
           "no-aggregations": {
-            "description": "Resets all aggregations in the criteria. This parameter is a flag, the value has no effect.",
+            "description": "Resets all aggregations in the criteria when set to `1`. The value `0` keeps them.",
             "oneOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "0",
+                  "1"
+                ]
+              },
+              {
+                "type": "boolean"
               },
               {
                 "type": "null"
@@ -13979,10 +14055,17 @@
             ]
           },
           "only-aggregations": {
-            "description": "If this flag is set, no products are fetched. Sorting and associations are also ignored. This parameter is a flag, the value has no effect.",
+            "description": "No products are fetched when set to `1`. Sorting and associations are also ignored. The value `0` has no effect.",
             "oneOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "0",
+                  "1"
+                ]
+              },
+              {
+                "type": "boolean"
               },
               {
                 "type": "null"
@@ -16899,12 +16982,16 @@
       "noAggregations": {
         "name": "no-aggregations",
         "in": "query",
-        "description": "Resets all aggregations in the criteria. This parameter is a flag, the value has no effect.",
+        "description": "Resets all aggregations in the criteria when set to `1`. The value `0` keeps them.",
         "required": false,
         "schema": {
           "oneOf": [
             {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
             },
             {
               "type": "null"
@@ -16915,12 +17002,16 @@
       "onlyAggregations": {
         "name": "only-aggregations",
         "in": "query",
-        "description": "If this flag is set, no products are fetched. Sorting and associations are also ignored. This parameter is a flag, the value has no effect.",
+        "description": "No products are fetched when set to `1`. Sorting and associations are also ignored. The value `0` has no effect.",
         "required": false,
         "schema": {
           "oneOf": [
             {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
             },
             {
               "type": "null"
